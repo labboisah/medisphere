@@ -50,15 +50,15 @@ Under **Organization → Organization users and roles**, an organization adminis
 The WP-2 workflow is currently available only behind the existing `SYNTHETIC_MANAGEMENT_ENABLED` local/testing gate. Configure the API's uncommitted local environment with:
 
 - `KERNELBRIDGE_API_URL` set to the KernelBridge Product Integration API base URL (HTTPS required outside localhost).
-- `KERNELBRIDGE_PRODUCT_CODE=MEDIFLOW`.
-- `KERNELBRIDGE_API_TOKEN` set to a dedicated MEDIFLOW product credential with the `licensing:account-link` scope. The existing `KERNELBRIDGE_PRODUCT_CREDENTIAL` setting remains supported and takes precedence when nonblank. Remove it if you intend to use `KERNELBRIDGE_API_TOKEN` instead.
+- `KERNELBRIDGE_PRODUCT_CODE=MEDISPHERE`.
+- `KERNELBRIDGE_API_TOKEN` set to a dedicated MEDISPHERE product credential with the `licensing:account-link` scope. The existing `KERNELBRIDGE_PRODUCT_CREDENTIAL` setting remains supported and takes precedence when nonblank. Remove it if you intend to use `KERNELBRIDGE_API_TOKEN` instead.
 - `KERNELBRIDGE_TIMEOUT_SECONDS` set to a short bounded request timeout.
 
 After onboarding, every active organization assignment needs an approved, active KernelBridge link before its members can enter the organization workspace. Only organization-wide administrators can link or refresh an account; other members should contact an administrator. The platform administrator's separate provisioning workspace remains available. The gate checks KernelBridge on organization access; if the service is unreachable, a previously verified active link may be used for at most 24 hours, subject to its license, subscription and grace expiry times. Credential rejection, invalid responses and denied requests do not receive offline grace. Each access check can make a KernelBridge request, so configure an appropriate timeout and monitor availability.
 
 The linking page uses the KernelBridge Laravel package's `installation` account-link view and Livewire, not its separate installation-code activation view. Composer expects the package checkout at `../kernelbridge-license/packages/laravel`, matching this local development layout. Composer's post-autoload script publishes its CSS and logo; if needed, run `php artisan vendor:publish --tag=kernelbridge-licensing-assets` from the project root. Only the server holds the scoped product credential. Synthetic-only deployment and production approval restrictions remain unchanged.
 
-After changing credentials, clear Laravel's configuration cache with `php artisan config:clear` and restart long-running application workers. The token must be issued for MEDIFLOW; do not reuse another product's token.
+After changing credentials, clear Laravel's configuration cache with `php artisan config:clear` and restart long-running application workers. The token must be issued for MEDISPHERE; do not reuse another product's token.
 
 Never put this product credential in the portal, browser storage, MediFlow Server, or source control. The account-link screen accepts a KernelBridge activation code, sends it server-to-server, and stores only public link/license/subscription identifiers and the last returned status/entitlements. The MediFlow organization UUID is the KernelBridge `business_uuid`.
 

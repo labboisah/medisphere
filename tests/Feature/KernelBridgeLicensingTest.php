@@ -7,17 +7,17 @@ use App\Http\Middleware\EnsureOrganizationOnboarded;
 use App\Models\Facility;
 use App\Models\KernelBridgeAccountLink;
 use App\Models\Membership;
-use App\Models\Organization;
 use App\Models\OperationalSyncInstallation;
+use App\Models\Organization;
 use App\Models\ServerEnrollmentCode;
 use App\Models\ServerInstallation;
 use App\Models\User;
-use App\Support\OperationalSyncIngestor;
 use App\Support\KernelBridgeLicensingClient;
+use App\Support\OperationalSyncIngestor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -32,7 +32,6 @@ class KernelBridgeLicensingTest extends TestCase
         $this->withoutMiddleware(EnsureOrganizationLicensed::class);
         config([
             'kernelbridge.api_url' => 'https://kernelbridge.test/api/v1',
-            'kernelbridge.product_code' => 'MEDIFLOW',
             'kernelbridge.product_credential' => 'test-product-credential',
             'kernelbridge.timeout_seconds' => 10,
         ]);
@@ -52,7 +51,7 @@ class KernelBridgeLicensingTest extends TestCase
                     'uuid' => $linkUuid,
                     'license_uuid' => $licenseUuid,
                     'subscription_uuid' => (string) Str::uuid(),
-                    'product_code' => 'MEDIFLOW',
+                    'product_code' => 'MEDISPHERE',
                     'business_uuid' => strtolower($organization->id),
                     'status' => 'approved',
                     'license_status' => 'active',
@@ -127,7 +126,7 @@ class KernelBridgeLicensingTest extends TestCase
             'organization_id' => $organization->id,
             'link_uuid' => (string) Str::uuid(),
             'license_uuid' => (string) Str::uuid(),
-            'product_code' => 'MEDIFLOW',
+            'product_code' => 'MEDISPHERE',
             'status' => 'approved',
             'license_status' => 'active',
             'entitlements' => [],
@@ -147,7 +146,7 @@ class KernelBridgeLicensingTest extends TestCase
                     'uuid' => $link->link_uuid,
                     'license_uuid' => $link->license_uuid,
                     'business_uuid' => strtolower($organization->id),
-                    'product_code' => 'MEDIFLOW',
+                    'product_code' => 'MEDISPHERE',
                     'status' => 'approved',
                     'license_status' => 'active',
                     'subscription_status' => 'active',
@@ -242,7 +241,7 @@ class KernelBridgeLicensingTest extends TestCase
         $admin = $this->administrator($organization);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $expiry = now()->addDay()->toISOString();
@@ -267,7 +266,7 @@ class KernelBridgeLicensingTest extends TestCase
         $this->assertDatabaseHas('management_audit_events', ['action' => 'management.installations.enrollment-code-reveal', 'organization_id' => $organization->id]);
         $this->assertDatabaseCount('server_installations', 0);
         $this->assertDatabaseHas('management_audit_events', ['action' => 'management.installations.enrollment-code', 'organization_id' => $organization->id]);
-        $this->assertStringNotContainsString('SYNTHETIC-SERVER-CODE', json_encode(\Illuminate\Support\Facades\DB::table('management_audit_events')->get(), JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('SYNTHETIC-SERVER-CODE', json_encode(DB::table('management_audit_events')->get(), JSON_THROW_ON_ERROR));
         Http::assertSent(fn (ClientRequest $request) => $request->url() === "https://kernelbridge.test/api/v1/platform/account-links/{$link->link_uuid}/server-enrollment-codes");
     }
 
@@ -279,12 +278,12 @@ class KernelBridgeLicensingTest extends TestCase
         $otherAdmin = $this->administrator($other);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         KernelBridgeAccountLink::query()->create([
             'organization_id' => $other->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $code = ServerEnrollmentCode::query()->create([
@@ -307,7 +306,7 @@ class KernelBridgeLicensingTest extends TestCase
         $admin = $this->administrator($organization);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $code = ServerEnrollmentCode::query()->create([
@@ -328,7 +327,7 @@ class KernelBridgeLicensingTest extends TestCase
         $admin = $this->administrator($organization);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         Http::fake(['*' => Http::response(['success' => true, 'data' => [
@@ -346,7 +345,7 @@ class KernelBridgeLicensingTest extends TestCase
         $other = User::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $serverUuid = (string) Str::uuid();
@@ -382,7 +381,7 @@ class KernelBridgeLicensingTest extends TestCase
         $admin = $this->administrator($organization);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $serverUuid = (string) Str::uuid();
@@ -454,7 +453,7 @@ class KernelBridgeLicensingTest extends TestCase
         $otherAdmin = $this->administrator($otherOrganization);
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $url = "/api/v1/organizations/{$organization->id}/operational-sync-summary";
@@ -519,7 +518,7 @@ class KernelBridgeLicensingTest extends TestCase
         $other = User::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $server = (string) Str::uuid();
