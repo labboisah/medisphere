@@ -24,7 +24,7 @@ class SyntheticPlatformAdminSeeder extends Seeder
         }
         $password = 'pass1234';
         
-        $user = new User(['name' => 'Synthetic Platform Administrator', 'email' => $email, 'password' => $password]);
+        $user = new User(['name' => 'Administrator', 'email' => $email, 'password' => $password]);
         $user->synthetic_platform_admin = true;
         $user->save();
 
