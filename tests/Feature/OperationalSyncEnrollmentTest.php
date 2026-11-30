@@ -5,11 +5,11 @@ namespace Tests\Feature;
 use App\Models\KernelBridgeAccountLink;
 use App\Models\OperationalSyncInstallation;
 use App\Models\Organization;
-use App\Support\KernelBridgeLicensingClient;
-use App\Support\OperationalSyncEnrollment;
-use App\Support\OperationalSyncAuthenticator;
 use App\Support\KernelBridgeAccountLinkManager;
+use App\Support\KernelBridgeLicensingClient;
 use App\Support\KernelBridgeLicensingException;
+use App\Support\OperationalSyncAuthenticator;
+use App\Support\OperationalSyncEnrollment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -113,13 +113,13 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $keys = sodium_crypto_sign_keypair();
         $secret = sodium_crypto_sign_secretkey($keys);
         config([
-            'kernelbridge.product_code' => 'MEDIFLOW',
+            'kernelbridge.product_code' => 'MEDISPHERE',
             'operational_sync.kernelbridge_public_keys' => ['test' => base64_encode(sodium_crypto_sign_publickey($keys))],
         ]);
         $organization = Organization::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $server = (string) Str::uuid();
@@ -134,10 +134,10 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $this->assertSame(hash('sha256', $code), $row->code_hash);
         $this->assertStringNotContainsString($code, json_encode($row, JSON_THROW_ON_ERROR));
         $claims = [
-            'purpose' => 'mediflow.operational-sync.enrollment', 'version' => 1, 'challenge' => hash('sha256', $code),
+            'purpose' => 'medisphere.operational-sync.enrollment', 'version' => 1, 'challenge' => hash('sha256', $code),
             'issued_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'), 'installation_uuid' => $server,
             'business_uuid' => $organization->id, 'platform_account_link_uuid' => $link->link_uuid,
-            'license_uuid' => $link->license_uuid, 'product_code' => 'MEDIFLOW',
+            'license_uuid' => $link->license_uuid, 'product_code' => 'MEDISPHERE',
         ];
         $json = json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $proof = ['payload_json' => $json, 'signature' => base64_encode(sodium_crypto_sign_detached($json, $secret)), 'algorithm' => 'ed25519', 'key_id' => 'test'];
@@ -199,7 +199,7 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $organization = Organization::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $server = (string) Str::uuid();
@@ -223,14 +223,14 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $keys = sodium_crypto_sign_keypair();
         config([
             'platform.synthetic_management_enabled' => true,
-            'kernelbridge.product_code' => 'MEDIFLOW',
+            'kernelbridge.product_code' => 'MEDISPHERE',
             'operational_sync.kernelbridge_public_keys' => ['test' => base64_encode(sodium_crypto_sign_publickey($keys))],
             'operational_sync.allow_insecure_ip_http' => $allowHttp,
         ]);
         $organization = Organization::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $server = (string) Str::uuid();
@@ -239,16 +239,16 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $client = $this->mock(KernelBridgeLicensingClient::class);
         $client->shouldReceive('installations')->times(4)->andReturn($active, $active, $active, $revoked);
         $client->shouldReceive('status')->times(3)->andReturn([
-            'uuid' => $link->link_uuid, 'license_uuid' => $link->license_uuid, 'product_code' => 'MEDIFLOW',
+            'uuid' => $link->link_uuid, 'license_uuid' => $link->license_uuid, 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $service = app(OperationalSyncEnrollment::class);
         $code = $service->issue($link, $server)['code'];
         $claims = [
-            'purpose' => 'mediflow.operational-sync.enrollment', 'version' => 1, 'challenge' => hash('sha256', $code),
+            'purpose' => 'medisphere.operational-sync.enrollment', 'version' => 1, 'challenge' => hash('sha256', $code),
             'issued_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'), 'installation_uuid' => $server,
             'business_uuid' => $organization->id, 'platform_account_link_uuid' => $link->link_uuid,
-            'license_uuid' => $link->license_uuid, 'product_code' => 'MEDIFLOW',
+            'license_uuid' => $link->license_uuid, 'product_code' => 'MEDISPHERE',
         ];
         $json = json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $proof = ['payload_json' => $json, 'signature' => base64_encode(sodium_crypto_sign_detached($json, sodium_crypto_sign_secretkey($keys))), 'algorithm' => 'ed25519', 'key_id' => 'test'];
@@ -279,7 +279,7 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $organization = Organization::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
         ]);
         $credential = str_repeat('z', 43);

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticPlatformAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -17,6 +18,13 @@ class SyntheticPlatformAdminTest extends TestCase
 {
     use RefreshDatabase;
     use WithoutOnboardingGate;
+
+    public function test_default_seeder_does_not_create_synthetic_platform_accounts(): void
+    {
+        $this->assertSame(0, Artisan::call('db:seed', ['--class' => DatabaseSeeder::class]));
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('organizations', 0);
+    }
 
     private function platformAdmin(): User
     {

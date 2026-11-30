@@ -29,7 +29,7 @@ export function LicenseRequired({ onRefresh, onSignOut, onPlatformWorkspace }: {
   }
 
   return <main className="onboarding-page"><div className="onboarding-card">
-    <header className="onboarding-header"><img className="brand-logo" src="/mediflow-logo.png" alt="MediSphere" />
+    <header className="onboarding-header"><img className="brand-logo" src="/medisphere-logo.png" alt="MediSphere" />
       <div><p className="onboarding-kicker">KERNELBRIDGE LICENSING</p><h1>Connect your organization license</h1></div>
     </header>
     <p>Every assigned organization must have an active KernelBridge account link before you can enter the organization workspace.</p>

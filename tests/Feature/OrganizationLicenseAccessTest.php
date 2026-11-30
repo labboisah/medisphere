@@ -21,7 +21,7 @@ class OrganizationLicenseAccessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['kernelbridge.api_url' => 'https://kernelbridge.test/api/v1', 'kernelbridge.product_code' => 'MEDIFLOW', 'kernelbridge.product_credential' => 'synthetic-credential']);
+        config(['kernelbridge.api_url' => 'https://kernelbridge.test/api/v1', 'kernelbridge.product_code' => 'MEDISPHERE', 'kernelbridge.product_credential' => 'synthetic-credential']);
         Http::preventStrayRequests();
     }
 
@@ -46,7 +46,7 @@ class OrganizationLicenseAccessTest extends TestCase
     {
         return KernelBridgeAccountLink::create(array_merge([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
             'verified_at' => now(),
         ], $attributes));
@@ -56,7 +56,7 @@ class OrganizationLicenseAccessTest extends TestCase
     {
         Http::fake(['*' => Http::response(['success' => true, 'data' => array_merge([
             'uuid' => $link->link_uuid, 'license_uuid' => $link->license_uuid,
-            'business_uuid' => $link->organization_id, 'product_code' => 'MEDIFLOW',
+            'business_uuid' => $link->organization_id, 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ], $attributes)])]);
     }
@@ -82,7 +82,7 @@ class OrganizationLicenseAccessTest extends TestCase
         $licenseId = (string) Str::uuid();
         Http::fake(['*' => Http::response(['success' => true, 'data' => [
             'uuid' => $linkId, 'license_uuid' => $licenseId, 'business_uuid' => $organization->id,
-            'product_code' => 'MEDIFLOW', 'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
+            'product_code' => 'MEDISPHERE', 'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]])]);
         $this->actingAsMfa($admin);
         $page = $this->get("/organization-license/{$organization->id}")->assertOk()->getContent();
@@ -120,7 +120,7 @@ class OrganizationLicenseAccessTest extends TestCase
 
             return Http::response(['success' => true, 'data' => [
                 'uuid' => $link->link_uuid, 'license_uuid' => $link->license_uuid,
-                'business_uuid' => $link->organization_id, 'product_code' => 'MEDIFLOW',
+                'business_uuid' => $link->organization_id, 'product_code' => 'MEDISPHERE',
                 'status' => 'revoked', 'license_status' => 'active', 'entitlements' => [],
             ]]);
         });

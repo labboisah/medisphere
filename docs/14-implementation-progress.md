@@ -71,8 +71,8 @@ This prototype demonstrates workflow states only. It must not be used with real 
 - Added synthetic-only SMTP invitations from organization administrators to new organization-administrator accounts. Invitations expire after 24 hours, store only a token hash and are consumed atomically with account and membership creation. The recipient signs in and must complete MFA. Existing accounts cannot be invited. Issuance is covered by the limited management audit; acceptance and full invitation lifecycle auditing remain outstanding.
 - Added invitation lifecycle management for organization administrators: invitation status listing, resend for non-accepted/non-revoked invitations, and revocation endpoints with role-scoped access checks.
 - Added transactional audit records for the gated management routes. Each record contains the actor ID, route action, organization/facility IDs when available, response status, time and a generated correlation ID; it does not contain request bodies or facility names. Audit insertion failure rolls back the management operation. A successful facility creation is recorded against its new facility ID.
-- Added server-side KernelBridge MEDIFLOW account linking for an organization, using the organization UUID as its business UUID. The product API credential is read only from server configuration, API URLs require HTTPS except loopback development, and account-link activation codes are not stored or returned in audit data. Server enrollment codes are stored encrypted for authorized re-display as documented in portal setup.
-- Added facility-scoped MediFlow server registration with stable installation UUIDs, one-time KernelBridge activation-code issuance (24-hour expiry), single-installation revocation, and whole-account unlink that revokes all installations. Plaintext activation codes are returned once with `Cache-Control: no-store`; no product or installation credential is stored in the MediFlow Platform.
+- Added server-side KernelBridge MEDISPHERE account linking for an organization, using the organization UUID as its business UUID. The product API credential is read only from server configuration, API URLs require HTTPS except loopback development, and account-link activation codes are not stored or returned in audit data. Server enrollment codes are stored encrypted for authorized re-display as documented in portal setup.
+- Added facility-scoped MediFlow server registration with stable installation UUIDs, one-time KernelBridge activation-code issuance (24-hour expiry), single-installation revocation, and whole-account unlink that revokes all installations. Plaintext activation codes are returned once with `Cache-Control: no-store`; no product or installation credential is stored in the MediSphere Platform.
 - Extended KernelBridge's platform account-link API with individual installation revocation, including unactivated bound codes, while preserving the approved account-link and direct activation flows.
 - MediFlow Server's existing KernelBridge client now reports activation source, installation UUID, signature-verification state, and signed snapshot issue time in its admin diagnostics. Server activation exchanges the bound code and stores the installation credential encrypted; direct activation behavior remains unchanged.
 - Added synthetic-only organization onboarding after invitation, sign-in and MFA. Authorized organization administrators provide ownership, registration and address details and confirm authority and acceptance of a versioned test-processing notice. The acceptance actor and time are recorded. Organization routes are blocked until every active assigned organization has completed onboarding; platform provisioning remains separate. Self-reported registrations are not verified, and the test notice is not a production legal basis or patient-data consent.
@@ -102,7 +102,7 @@ These routes are disabled by default and return 404 unless `SYNTHETIC_MANAGEMENT
 | `PATCH /organizations/{organization}/memberships/{membership}` | Organization admin changes a member's role, status, or facility assignment. |
 | `DELETE /organizations/{organization}/memberships/{membership}` | Organization admin removes a member's organization access. |
 | `GET /organizations/{organization}/licensing` | Organization admin views the last verified KernelBridge account-link snapshot and registered installations. |
-| `POST /organizations/{organization}/licensing/link` | Organization admin links a KernelBridge MEDIFLOW activation code to this organization. The submitted code is not persisted. |
+| `POST /organizations/{organization}/licensing/link` | Organization admin links a KernelBridge MEDISPHERE activation code to this organization. The submitted code is not persisted. |
 | `POST /organizations/{organization}/licensing/refresh` | Organization admin refreshes license and entitlement status from KernelBridge. |
 | `DELETE /organizations/{organization}/licensing/link` | Organization admin unlinks the business and revokes all linked installation credentials/codes. |
 | `POST /organizations/{organization}/installations` | Organization admin registers a facility-bound MediFlow installation UUID. |
@@ -118,7 +118,7 @@ Lists use 25 records per page. `GET /platform/organizations` and `POST /platform
 ## Intentionally not implemented
 
 - Verified support recovery for users who lose all authenticators and recovery codes, account-wide suspension/session revocation policy, production platform-role administration, approved MFA/recovery policy, comprehensive audit coverage and audit operations, organization status changes and deletion, application-specific migrations beyond the foundation schema, queue/worker configuration, object storage, and deployment automation.
-- WP-2 sandbox end-to-end verification with a contract-issued MEDIFLOW product credential, verification of activation codes from MediFlow Platform in an actual test server, key rotation/revocation and offline-grace acceptance, deployment secret configuration, and operator rollback/reconciliation procedures.
+- WP-2 sandbox end-to-end verification with a contract-issued MEDISPHERE product credential, verification of activation codes from MediSphere Platform in an actual test server, key rotation/revocation and offline-grace acceptance, deployment secret configuration, and operator rollback/reconciliation procedures.
 - MedPass, FHIR, backup, provider-network, and operational sync integrations.
 - Any real data migration, production deployment, license-slot consumption, sensitive-data transfer, or modification to a live system.
 
@@ -127,7 +127,7 @@ Lists use 25 records per page. `GET /platform/organizations` and `POST /platform
 Before handing this checkpoint to another developer, run:
 
 ```powershell
-cd C:\laragon\www\mediflow
+cd C:\laragon\www\medisphere
 php artisan test
 npm run build
 ```
@@ -138,4 +138,4 @@ The API requires PHP to be available on `PATH`; this workstation currently needs
 
 ## Next implementation checkpoint
 
-Proceed with WP-1 and WP-3 through WP-6 readiness work in dependency order, while completing WP-2 sandbox end-to-end verification with a dedicated MEDIFLOW test credential and test license. Production hosting and real data remain blocked on the release evidence and controls above. Do not use production activation codes or consume live license slots during validation.
+Proceed with WP-1 and WP-3 through WP-6 readiness work in dependency order, while completing WP-2 sandbox end-to-end verification with a dedicated MEDISPHERE test credential and test license. Production hosting and real data remain blocked on the release evidence and controls above. Do not use production activation codes or consume live license slots during validation.

@@ -45,7 +45,7 @@ export function PlatformDashboard({ session, onSignOut, onOrganizationWorkspace 
   return <div className="dashboard">
     <a className="skip-link" href="#platform-main">Skip to dashboard content</a>
     <aside className="dashboard-sidebar">
-      <div className="dashboard-brand"><img className="brand-logo" src="/mediflow-logo.png" alt="" /><span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span></div>
+      <div className="dashboard-brand"><img className="brand-logo" src="/medisphere-logo.png" alt="" /><span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span></div>
       <p className="dashboard-nav-label">PLATFORM ADMINISTRATION</p>
       <nav className="dashboard-nav" aria-label="Platform navigation"><button type="button" aria-current={view === 'organizations' ? 'page' : undefined} onClick={() => setView('organizations')}><span>Organizations</span></button><button type="button" aria-current={view === 'roles' ? 'page' : undefined} onClick={() => setView('roles')}><span>Roles and permissions</span></button><button type="button" onClick={onOrganizationWorkspace}>Organization workspace</button></nav>
       <div className="dashboard-sidebar-note"><strong>Test environment</strong><p>Use made-up data only. This account cannot access organization facilities.</p></div>

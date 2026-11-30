@@ -485,7 +485,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
       </section>}
       {((view === 'license' && detail.permissions.includes('license.manage')) || ((view === 'servers' || view === 'sync') && detail.permissions.includes('servers.manage'))) && <section className="dashboard-panel licensing-management">
         <h4>{view === 'license' ? 'KernelBridge licensing' : view === 'sync' ? 'Operational sync' : 'MediFlow servers'}</h4>
-        <p>{view === 'license' ? 'Link this organization to its MEDIFLOW license. Account-link activation codes are not stored in MediSphere.' : view === 'sync' ? 'Monitor server health and manage sync enrollment. Only operational health and enabled modules are synchronized, not patient, clinical or financial records.' : 'View this organization’s activated servers and manage activation codes.'}</p>
+        <p>{view === 'license' ? 'Link this organization to its MEDISPHERE license. Account-link activation codes are not stored in MediSphere.' : view === 'sync' ? 'Monitor server health and manage sync enrollment. Only operational health and enabled modules are synchronized, not patient, clinical or financial records.' : 'View this organization’s activated servers and manage activation codes.'}</p>
         {licensingError && <p className="auth-error" role="alert">{licensingError}</p>}
         {!licensingOverview && !licensingError && <Loading message="Loading licensing status..." />}
         {licensingOverview && <>

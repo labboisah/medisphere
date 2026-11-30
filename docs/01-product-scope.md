@@ -18,7 +18,7 @@ Enable a healthcare organization to administer its MediFlow installations and, w
 ## Product boundaries
 
 - **MediFlow server:** source of local clinical records and local clinical workflows. Its administrator controls enrollment and its local access policy.
-- **MediFlow Platform:** tenant and installation coordination, verified license presentation, sync orchestration, operational monitoring and explicitly authorized exchange. It is not the subscription billing authority.
+- **MediSphere Platform:** tenant and installation coordination, verified license presentation, sync orchestration, operational monitoring and explicitly authorized exchange. It is not the subscription billing authority.
 - **KernelBridge:** commercial subscription, platform account link, installation grants and signed entitlement authority. No patient clinical payload is needed for licensing.
 - **MedPass:** independent patient-facing product. Its teams own its accounts and consent/sharing experience; the exchange contract must be jointly agreed.
 - **Other EHRs:** independent data controllers/operators and integration partners; no blanket claim that any FHIR server can interoperate without profile, identity and workflow testing.

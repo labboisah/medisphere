@@ -39,10 +39,10 @@ async function fetchApi(path: string, init: RequestInit = {}): Promise<Response>
 
   if (!response.ok) {
     if (response.status === 403 && response.headers.get('X-Onboarding-Required') === '1') {
-      window.dispatchEvent(new Event('mediflow:onboarding-required'))
+      window.dispatchEvent(new Event('medisphere:onboarding-required'))
     }
     if (response.status === 403 && response.headers.get('X-License-Required') === '1') {
-      window.dispatchEvent(new Event('mediflow:onboarding-required'))
+      window.dispatchEvent(new Event('medisphere:onboarding-required'))
     }
     throw new ApiError('The request could not be completed.', response.status)
   }

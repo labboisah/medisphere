@@ -1,9 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ApiError,
-  completeTwoFactorChallenge,
   currentSession,
-  login,
   logout,
   type CurrentSession,
 } from './api/session'
@@ -109,12 +107,6 @@ const facilityTypes = [
 ] as const
 
 function App() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [challengeCode, setChallengeCode] = useState('')
-  const [useRecoveryCode, setUseRecoveryCode] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false)
   const [session, setSession] = useState<CurrentSession | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [checkingSession, setCheckingSession] = useState(syntheticPortalEnabled)
@@ -172,48 +164,9 @@ function App() {
         if (active) setRefreshingOnboarding(false)
       })
     }
-    window.addEventListener('mediflow:onboarding-required', refreshOnboarding)
-    return () => { active = false; window.removeEventListener('mediflow:onboarding-required', refreshOnboarding) }
+    window.addEventListener('medisphere:onboarding-required', refreshOnboarding)
+    return () => { active = false; window.removeEventListener('medisphere:onboarding-required', refreshOnboarding) }
   }, [])
-
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-    setIsSubmitting(true)
-
-    try {
-      const response = await login(email, password)
-
-      if (response.two_factor) {
-        setRequiresTwoFactor(true)
-        setPassword('')
-        return
-      }
-
-      setSession(await currentSession())
-      setPassword('')
-    } catch {
-      setError('Sign-in could not be completed. Check your details and try again.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  async function handleTwoFactorChallenge(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-    setIsSubmitting(true)
-
-    try {
-      await completeTwoFactorChallenge(challengeCode, useRecoveryCode)
-      setSession(await currentSession())
-      setChallengeCode('')
-    } catch {
-      setError('The verification code could not be confirmed. Try again.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
 
   async function handleSignOut() {
     try {
@@ -223,8 +176,6 @@ function App() {
     }
     setSession(null)
     setOrganizationWorkspace(false)
-    setRequiresTwoFactor(false)
-    setChallengeCode('')
     setError(null)
     setOnboardingRefreshError(false)
   }
@@ -233,7 +184,7 @@ function App() {
     return <main className="invitation-page"><div className="auth-card invitation-card">
       {refreshingOnboarding ? <Loading message="Checking organization onboarding..." /> : <>
         <p className="auth-error" role="alert">Could not check your onboarding status. Try again or sign out.</p>
-        <button type="button" onClick={() => window.dispatchEvent(new Event('mediflow:onboarding-required'))}>Try again</button>
+        <button type="button" onClick={() => window.dispatchEvent(new Event('medisphere:onboarding-required'))}>Try again</button>
         <button type="button" onClick={() => { void handleSignOut().catch(() => setError('Could not sign out. Try again.')) }}>Sign out</button>
         {error && <p className="auth-error" role="alert">{error}</p>}
       </>}
@@ -241,14 +192,14 @@ function App() {
   }
 
   if (inviteToken) {
-    return <Invitation token={inviteToken} session={session} checking={checkingSession} onSignOut={handleSignOut} onClose={() => { setInviteToken(''); window.location.hash = 'access' }} />
+    return <Invitation token={inviteToken} session={session} checking={checkingSession} onSignOut={handleSignOut} onClose={() => window.location.assign('/login')} />
   }
 
   if (checkingSession) return <main><Loading page message="Checking your session..." /></main>
 
   if (session?.mfa === 'setup_required') {
     return <main className="invitation-page"><div className="auth-card invitation-card">
-      <img className="brand-logo" src="/mediflow-logo.png" alt="MediSphere" />
+      <img className="brand-logo" src="/medisphere-logo.png" alt="MediSphere" />
       <MfaSetup onComplete={async () => setSession(await currentSession())} onSignOut={handleSignOut} />
     </div></main>
   }
@@ -268,7 +219,7 @@ function App() {
       }}>
         <div className="container header-inner">
           <a className="brand" href="#top" aria-label="MediSphere home">
-            <img className="brand-logo" src="/mediflow-logo.png" alt="" />
+            <img className="brand-logo" src="/medisphere-logo.png" alt="" />
             <span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span>
           </a>
           <nav className="desktop-nav" aria-label="Main navigation">
@@ -292,7 +243,7 @@ function App() {
             </svg>
           </button>
           {syntheticPortalEnabled && (
-            <a className="header-link" href="#access" aria-label="Portal sign in, test environment" onClick={() => setMobileMenuOpen(false)}>
+            <a className="header-link" href="/login" aria-label="Portal sign in" onClick={() => setMobileMenuOpen(false)}>
               <span className="header-label">Portal sign in (test)</span><span className="header-arrow" aria-hidden="true">↗</span>
             </a>
           )}
@@ -319,7 +270,7 @@ function App() {
               </p>
               <div className="hero-actions">
                 <a className="button button-primary" href="#contact">Talk to our team <span aria-hidden="true">↗</span></a>
-                {syntheticPortalEnabled && <a className="text-link" href="#access">Portal sign in (test) <span aria-hidden="true">↓</span></a>}
+                {syntheticPortalEnabled && <a className="text-link" href="/login">Portal sign in <span aria-hidden="true">→</span></a>}
               </div>
               <div className="hero-note">
                 <span className="note-icon"><Icon><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></Icon></span>
@@ -412,46 +363,20 @@ function App() {
               <h2 id="access-title">Welcome to <span className="heading-accent">MediSphere.</span></h2>
               {syntheticPortalEnabled ? (
                 <>
-                  <p>Have an administrator account? Sign in to access the current test environment.</p>
+                  <p>Have an administrator account? Sign in to access the portal.</p>
                   <div className="access-reminder"><Icon><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Icon><span>This is a test environment. Use made-up data only, not real patient or facility information.</span></div>
                 </>
               ) : (
                 <p>Portal sign-in is not enabled for this deployment. Contact us for product and rollout updates.</p>
               )}
+              {error && <p className="auth-error" role="alert">{error}</p>}
             </div>
             {syntheticPortalEnabled ? (
-              <div className="auth-card">
-              <div className="auth-card-top"><span className="auth-icon"><Icon><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></Icon></span><span className="environment-tag">TEST ENVIRONMENT</span></div>
-              {checkingSession ? (
-                <Loading message="Checking your session..." />
-              ) : session?.mfa === 'sign_in_again' ? (
-                <div className="signed-in"><h3>Sign in again</h3><p>To protect your account, sign out and sign in with your authenticator code.</p><button className="text-link auth-sign-out" onClick={() => { void handleSignOut().catch(() => setError('Could not sign out. Try again.')) }} type="button">Sign out</button></div>
-              ) : session ? (
-                <div role="status" className="signed-in"><h3>Welcome, {session.name}.</h3><p>You are signed in.</p><button className="text-link auth-sign-out" onClick={() => { void handleSignOut().catch(() => setError('Could not sign out. Try again.')) }} type="button">Sign out</button></div>
-              ) : requiresTwoFactor ? (
-                <>
-                  <h3>Verify your sign-in</h3><p className="auth-intro">Enter your {useRecoveryCode ? 'recovery code' : 'authenticator code'} to continue.</p>
-                  <form className="auth-form" onSubmit={handleTwoFactorChallenge}>
-                    <label htmlFor="verification-code">{useRecoveryCode ? 'Recovery code' : 'Authenticator code'}</label>
-                    <input autoComplete="one-time-code" id="verification-code" onChange={(event) => setChallengeCode(event.target.value)} required value={challengeCode} />
-                    <label className="checkbox" htmlFor="recovery-code"><input checked={useRecoveryCode} id="recovery-code" onChange={(event) => { setUseRecoveryCode(event.target.checked); setChallengeCode(''); setError(null) }} type="checkbox" /> Use a recovery code</label>
-                    <button className="button button-primary auth-submit" disabled={isSubmitting} type="submit">{isSubmitting ? 'Verifying...' : 'Verify sign-in'} <span aria-hidden="true">→</span></button>
-                  </form>
-                </>
-              ) : (
-                <>
-                  <h3>Sign in to MediSphere</h3><p className="auth-intro">Use your administrator account to continue.</p>
-                  <form className="auth-form" onSubmit={handleLogin}>
-                    <label htmlFor="email">Email address</label>
-                    <input autoComplete="username" id="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@organization.com" required type="email" value={email} />
-                    <label htmlFor="password">Password</label>
-                    <input autoComplete="current-password" id="password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} />
-                    <button className="button button-primary auth-submit" disabled={isSubmitting} type="submit">{isSubmitting ? 'Signing in...' : 'Sign in'} <span aria-hidden="true">→</span></button>
-                  </form>
-                </>
-              )}
-              {error && <p className="auth-error" role="alert">{error}</p>}
-              <p className="auth-footer">Need access? Contact your organization administrator.</p>
+              <div className="auth-card portal-unavailable">
+                <div className="auth-card-top"><span className="auth-icon"><Icon><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></Icon></span><span className="environment-tag">PORTAL ACCESS</span></div>
+                <h3>Sign in to your MediSphere account.</h3>
+                <p className="auth-intro">Continue to the secure portal to access your account.</p>
+                <a className="button button-primary auth-submit" href="/login">Go to sign in <span aria-hidden="true">→</span></a>
               </div>
             ) : (
               <aside className="auth-card portal-unavailable" aria-label="Portal availability">
@@ -489,7 +414,7 @@ function App() {
       </main>
       <footer className="site-footer">
         <div className="container footer-inner">
-          <a className="brand footer-brand" href="#top" aria-label="MediSphere home"><img className="brand-logo" src="/mediflow-logo.png" alt="" /><span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span></a>
+          <a className="brand footer-brand" href="#top" aria-label="MediSphere home"><img className="brand-logo" src="/medisphere-logo.png" alt="" /><span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span></a>
           <p>Working towards better healthcare in Sokoto and beyond.</p>
           <a className="footer-contact-link" href="#contact">Contact us</a>
           <span>&copy; {currentYear} MediSphere</span>

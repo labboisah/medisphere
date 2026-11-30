@@ -45,7 +45,7 @@ final class OperationalSyncProofVerifier
         if (! is_array($claims) || ! $issued
             || $issued->format('Y-m-d\TH:i:s\Z') !== ($claims['issued_at'] ?? null)
             || $issued->lt(now()->subMinutes(5)) || $issued->gt(now()->addSeconds(30))
-            || ($claims['purpose'] ?? null) !== 'mediflow.operational-sync.enrollment'
+            || ($claims['purpose'] ?? null) !== 'medisphere.operational-sync.enrollment'
             || ($claims['version'] ?? null) !== 1
             || ! preg_match('/\A[a-f0-9]{64}\z/', $challenge)
             || ! is_string($claims['challenge'] ?? null) || ! hash_equals($challenge, $claims['challenge'])

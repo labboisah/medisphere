@@ -1,6 +1,6 @@
 # MediSphere Platform: product and implementation documentation
 
-This directory is the design workspace and non-production foundation for the proposed hosted MediSphere Platform (formerly MediFlow Platform). Laravel lives at the project root, with the React portal integrated through Laravel Vite. Authentication, tenant management and licensing have synthetic/local implementations; production infrastructure and patient-data handling are not implemented. Existing MediFlow server names, licensing product codes, entitlement keys and integration identifiers remain unchanged.
+This directory is the design workspace and non-production foundation for the proposed hosted MediSphere Platform. Laravel lives at the project root, with the React portal integrated through Laravel Vite. Authentication, tenant management and licensing have synthetic/local implementations; production infrastructure and patient-data handling are not implemented. Existing MediFlow Server names and legacy entitlement and integration identifiers remain supported where needed.
 
 For local startup, build the assets with `npm run build` and run `php artisan serve` from this directory. See the [portal setup guide](docs/portal-setup.md) for hot reload and local configuration.
 

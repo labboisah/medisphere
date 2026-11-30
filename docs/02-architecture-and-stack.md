@@ -9,7 +9,7 @@ Organization admin browser
 React + TypeScript portal
         | same-origin HTTPS / session + CSRF
         v
-MediFlow Platform (Laravel API)
+MediSphere Platform (Laravel API)
   identity / organizations / facilities / servers / audit
   licensing projection / operational sync / exchange / backup control
         |                   |                    |

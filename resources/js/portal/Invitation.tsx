@@ -24,7 +24,7 @@ export function Invitation({ token, session, checking, onSignOut, onClose }: { t
   }
 
   return <main className="invitation-page"><div className="auth-card invitation-card">
-    <img className="brand-logo" src="/mediflow-logo.png" alt="MediSphere" />
+    <img className="brand-logo" src="/medisphere-logo.png" alt="MediSphere" />
     <h1>Join MediSphere</h1>
     <p className="auth-intro">Synthetic test environment only. Do not enter real patient or facility data.</p>
     {checking ? <Loading message="Checking your session..." /> : complete ? <>

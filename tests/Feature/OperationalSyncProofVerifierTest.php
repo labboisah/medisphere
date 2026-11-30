@@ -19,23 +19,23 @@ final class OperationalSyncProofVerifierTest extends TestCase
         $keys = sodium_crypto_sign_keypair();
         $secret = sodium_crypto_sign_secretkey($keys);
         config([
-            'kernelbridge.product_code' => 'MEDIFLOW',
+            'kernelbridge.product_code' => 'MEDISPHERE',
             'operational_sync.kernelbridge_public_keys' => ['test' => base64_encode(sodium_crypto_sign_publickey($keys))],
         ]);
         $organization = Organization::factory()->create();
         $link = KernelBridgeAccountLink::query()->create([
             'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
-            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDIFLOW',
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
             'status' => 'approved', 'license_status' => 'active', 'entitlements' => [],
         ]);
         $installation = (string) Str::uuid();
         $challenge = hash('sha256', 'synthetic-code');
         $claims = [
-            'purpose' => 'mediflow.operational-sync.enrollment', 'version' => 1,
+            'purpose' => 'medisphere.operational-sync.enrollment', 'version' => 1,
             'challenge' => $challenge, 'issued_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
             'installation_uuid' => $installation, 'business_uuid' => $organization->id,
             'platform_account_link_uuid' => $link->link_uuid, 'license_uuid' => $link->license_uuid,
-            'product_code' => 'MEDIFLOW',
+            'product_code' => 'MEDISPHERE',
         ];
         $sign = function (array $claims) use ($secret): array {
             $json = json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -47,7 +47,7 @@ final class OperationalSyncProofVerifierTest extends TestCase
         $this->assertTrue(true);
         foreach ([
             ['challenge', hash('sha256', 'other')],
-            ['purpose', 'other'],
+            ['purpose', 'mediflow.operational-sync.enrollment'],
             ['installation_uuid', (string) Str::uuid()],
             ['business_uuid', (string) Str::uuid()],
             ['platform_account_link_uuid', (string) Str::uuid()],

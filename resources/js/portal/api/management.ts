@@ -22,23 +22,6 @@ export type OrganizationRole = { id: string; name: string; permissions: string[]
 export type AvailableRole = Pick<OrganizationRole, 'id' | 'name'>
 export type Invitation = { id: string; email: string; role: string; invited_by: number; created_at: string; expires_at: string; accepted_at: string | null; revoked_at: string | null; status: 'pending' | 'expired' | 'revoked' | 'accepted'; can_resend: boolean; can_revoke: boolean }
 export type Membership = { id: string; user_id: number; role: string; status: 'active' | 'suspended'; facility_id: string | null; facility: null | { id: string; name: string }; user: { id: number; name: string; email: string } }
-export type SyntheticSharingGrant = {
-  id: string
-  purpose: 'synthetic-workflow-demonstration'
-  scope: ['synthetic-demonstration-summary']
-  status: 'active' | 'expired' | 'revoked'
-  expires_at: string
-  revoked_at: string | null
-}
-export type SyntheticExchangeLink = {
-  id: string
-  facility_id: string
-  local_subject_reference: string
-  recipient_subject_reference: string
-  review_status: 'pending' | 'confirmed' | 'rejected'
-  reviewed_at: string | null
-  grants: SyntheticSharingGrant[]
-}
 export type KernelBridgeLicenseLink = {
   link_uuid?: string
   product_code?: string
@@ -167,38 +150,6 @@ export async function revokeInvitation(id: string, invitationId: string): Promis
     method: 'DELETE',
     headers: { 'X-CSRF-TOKEN': token },
   })
-}
-
-export function syntheticExchangeLinks(id: string): Promise<Page<SyntheticExchangeLink>> {
-  return request(`${organizationPath(id)}/synthetic-exchange/links?per_page=100`, { cache: 'no-store' })
-}
-
-export async function createSyntheticExchangeLink(
-  id: string,
-  facilityId: string,
-): Promise<SyntheticExchangeLink> {
-  return write(`${organizationPath(id)}/synthetic-exchange/links`, 'POST', { facility_id: facilityId })
-}
-
-export async function reviewSyntheticExchangeLink(
-  id: string,
-  linkId: string,
-  decision: 'confirmed' | 'rejected',
-): Promise<SyntheticExchangeLink> {
-  return write(`${organizationPath(id)}/synthetic-exchange/links/${encodeURIComponent(linkId)}/review`, 'POST', { decision })
-}
-
-export async function createSyntheticSharingGrant(id: string, linkId: string): Promise<SyntheticSharingGrant> {
-  return write(`${organizationPath(id)}/synthetic-exchange/links/${encodeURIComponent(linkId)}/grants`, 'POST', {})
-}
-
-export async function revokeSyntheticSharingGrant(id: string, grantId: string): Promise<SyntheticSharingGrant> {
-  const token = await csrfToken()
-  const result = await request<Envelope<SyntheticSharingGrant>>(`${organizationPath(id)}/synthetic-exchange/grants/${encodeURIComponent(grantId)}`, {
-    method: 'DELETE',
-    headers: { 'X-CSRF-TOKEN': token },
-  })
-  return result.data
 }
 
 export function memberships(id: string): Promise<Page<Membership>> {

@@ -79,7 +79,7 @@ export function Onboarding({ onComplete, onSignOut, onPlatformWorkspace }: {
   }
 
   return <main className="onboarding-page"><div className="onboarding-card">
-    <header className="onboarding-header"><img className="brand-logo" src="/mediflow-logo.png" alt="MediSphere" />
+    <header className="onboarding-header"><img className="brand-logo" src="/medisphere-logo.png" alt="MediSphere" />
       <div><p className="onboarding-kicker">SYNTHETIC TEST ENVIRONMENT</p><h1>Organization onboarding</h1></div>
     </header>
     <p>Complete onboarding for each assigned organization before accessing its workspace. Use made-up data only.</p>

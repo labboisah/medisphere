@@ -155,7 +155,7 @@ class OrganizationLicenseLink extends Component
         ]] : null;
 
         return view('kernelbridge-licensing::installation', [
-            'productName' => 'MediFlow',
+            'productName' => 'MediSphere',
             'businessName' => $organization->name,
             'license' => $license,
             'licenseActive' => $link ? app(OrganizationLicenseAccess::class)->permits($link) : false,

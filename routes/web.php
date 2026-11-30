@@ -2,18 +2,18 @@
 
 use App\Http\Controllers\Api\V1\CurrentSessionController;
 use App\Http\Controllers\Api\V1\FacilityController;
+use App\Http\Controllers\Api\V1\OperationalSyncManagementController;
 use App\Http\Controllers\Api\V1\OrganizationAccess;
 use App\Http\Controllers\Api\V1\OrganizationAuthorizationController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\OrganizationInvitationController;
 use App\Http\Controllers\Api\V1\OrganizationLicensingController;
-use App\Http\Controllers\Api\V1\OperationalSyncManagementController;
 use App\Http\Controllers\Api\V1\OrganizationMembershipController;
 use App\Http\Controllers\Api\V1\OrganizationOnboardingController;
 use App\Http\Controllers\Api\V1\OrganizationRoleController;
 use App\Http\Controllers\Api\V1\RequiredLicensesController;
-use App\Http\Controllers\Api\V1\SyntheticInvitationController;
 use App\Http\Controllers\Api\V1\SyntheticExchangeController;
+use App\Http\Controllers\Api\V1\SyntheticInvitationController;
 use App\Http\Controllers\Api\V1\SyntheticPlatformController;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +23,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('portal');
 });
+
+Route::get('/login', function () {
+    return view('portal', ['page' => 'login']);
+})->name('login');
 
 Route::get('/organization-license/{organization}', function (Organization $organization, Request $request) {
     OrganizationAccess::requirePermission($request->user(), $organization, 'license.manage');

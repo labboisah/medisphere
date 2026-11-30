@@ -12,7 +12,7 @@ class HealthTest extends TestCase
             ->assertOk()
             ->assertExactJson([
                 'data' => [
-                    'service' => 'mediflow-platform-api',
+                    'service' => 'medisphere-platform-api',
                     'status' => 'available',
                     'version' => 'v1',
                 ],

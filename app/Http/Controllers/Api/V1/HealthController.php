@@ -11,7 +11,7 @@ class HealthController
     {
         return response()->json([
             'data' => [
-                'service' => 'mediflow-platform-api',
+                'service' => 'medisphere-platform-api',
                 'status' => 'available',
                 'version' => 'v1',
             ],

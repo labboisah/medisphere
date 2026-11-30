@@ -6,21 +6,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
 after(async () => { await server.close() })
-const { reportCategoriesForLink, reportLinkForTemplate, sampleCountForRange } = await server.ssrLoadModule('/resources/js/portal/reportCatalog.ts')
+const { reportCategoriesForLink, reportLinkForTemplate } = await server.ssrLoadModule('/resources/js/portal/reportCatalog.ts')
 const { OrganizationReports, ReportSummaryContent } = await server.ssrLoadModule('/resources/js/portal/OrganizationReports.tsx')
 const { Dashboard } = await server.ssrLoadModule('/resources/js/portal/Dashboard.tsx')
 const { PlatformDashboard } = await server.ssrLoadModule('/resources/js/portal/PlatformDashboard.tsx')
 const { Invitation } = await server.ssrLoadModule('/resources/js/portal/Invitation.tsx')
 
 const link = {
-  status: 'approved', license_status: 'active', product_code: 'MEDIFLOW',
+  status: 'approved', license_status: 'active', product_code: 'MEDISPHERE',
   verified_at: '2026-01-01T00:00:00Z', entitlements: [],
 }
 const grant = (key, enabled = true) => ({ key, enabled })
 const keys = (entitlements) => reportCategoriesForLink({ ...link, entitlements }).map((item) => item.key)
 
-test('selects only categories supported by enabled current or legacy grants', () => {
-  const result = keys([grant('mediflow.module.patient_records'), grant('maternity'), grant('finance', false)])
+test('selects categories from current and legacy product grants', () => {
+  const result = keys([grant('medisphere.module.patient_records'), grant('maternity'), grant('finance', false)])
   assert.ok(result.includes('patients'))
   assert.ok(result.includes('visits'))
   assert.ok(result.includes('deliveries'))
@@ -29,21 +29,23 @@ test('selects only categories supported by enabled current or legacy grants', ()
   assert.ok(!result.includes('finance'))
 })
 
-test('current grants override conflicting legacy grants and unsupported grants are ignored', () => {
-  assert.deepEqual(keys([grant('maternity'), grant('mediflow.module.maternity', false), grant('other')]), [])
+test('current grants override legacy grants and unsupported grants are ignored', () => {
+  assert.deepEqual(keys([grant('maternity'), grant('mediflow.module.maternity', false), grant('medisphere.module.maternity', false), grant('other')]), [])
+  assert.ok(keys([grant('medisphere.module.maternity', true), grant('mediflow.module.maternity', false)]).includes('labour_episodes'))
   assert.deepEqual(keys([]), [])
+  assert.ok(keys([grant('medisphere.module.laboratory')]).includes('investigations'))
   assert.ok(keys([grant('mediflow.module.laboratory')]).includes('investigations'))
 })
 
 test('clinical care includes separate labour and surgery-category service placeholders', () => {
-  const result = reportCategoriesForLink({ ...link, entitlements: [grant('mediflow.module.clinical_care')] })
+  const result = reportCategoriesForLink({ ...link, entitlements: [grant('medisphere.module.clinical_care')] })
   assert.equal(result.find((category) => category.key === 'labour_services')?.label, 'Labour services')
   assert.equal(result.find((category) => category.key === 'surgery')?.label, 'Surgery-category services')
   assert.ok(!keys([grant('maternity')]).includes('surgery'))
   assert.ok(!keys([grant('maternity')]).includes('labour_services'))
 })
 
-test('requires a verified, approved, usable MediFlow link without assuming missing values', () => {
+test('requires a verified, approved, usable MediSphere link without assuming missing values', () => {
   assert.equal(reportLinkForTemplate(link), link)
   for (const change of [
     { status: 'revoked' }, { license_status: 'expired' }, { license_status: null },
@@ -54,46 +56,27 @@ test('requires a verified, approved, usable MediFlow link without assuming missi
   assert.equal(reportLinkForTemplate(null), null)
 })
 
-test('sample chart and table follow search and enabled modules', () => {
+test('proposed summary fields expose no sample values and follow search', () => {
   const categories = reportCategoriesForLink({ ...link, entitlements: [grant('patient_records'), grant('clinical_care')] })
-  const render = (search, from = '', to = '') => renderToStaticMarkup(React.createElement(ReportSummaryContent, { categories, search, from, to }))
+  const render = (search) => renderToStaticMarkup(React.createElement(ReportSummaryContent, { categories, search }))
   const filtered = render('  SURGERY ')
+  assert.ok(categories.every((category) => !Object.hasOwn(category, 'sampleCounts')))
   assert.match(filtered, /Surgery-category services/)
-  assert.match(filtered, /9 sample/)
-  assert.match(filtered, /9 \(sample\)/)
   assert.match(filtered, /Unavailable — pending review/)
+  assert.doesNotMatch(filtered, /sample|2026-/i)
   assert.doesNotMatch(filtered, /Patient visits|Deliveries/)
-  assert.match(render('prescriptions'), /No sample counts are available/)
+  assert.match(render('prescriptions'), /Prescriptions/)
   assert.match(render('unmatched'), /No summary fields match your search/)
   assert.match(render(''), /Patient visits/)
   assert.doesNotMatch(render(''), /Deliveries/)
-  const dated = render('surgery', '2026-11-01', '2026-11-12')
-  assert.match(dated, /7 sample/)
-  assert.match(dated, /7 \(sample\)/)
-  assert.doesNotMatch(dated, /9 \(sample\)/)
-  assert.match(render('surgery', '2027-01-01', ''), /0 \(sample\)/)
-  const invalid = render('surgery', '2026-11-12', '2026-11-01')
-  assert.match(invalid, /From date must be on or before/)
-  assert.doesNotMatch(invalid, /9 \(sample\)/)
 })
 
-test('inclusive date bounds and open-ended ranges filter only dated sample observations', () => {
-  const categories = reportCategoriesForLink({ ...link, entitlements: [grant('patient_records'), grant('clinical_care')] })
-  const surgery = categories.find((category) => category.key === 'surgery')
-  const prescriptions = categories.find((category) => category.key === 'prescriptions')
-  assert.equal(sampleCountForRange(surgery, '', ''), 9)
-  assert.equal(sampleCountForRange(surgery, '2026-11-01', '2026-11-01'), 3)
-  assert.equal(sampleCountForRange(surgery, '', '2026-11-01'), 5)
-  assert.equal(sampleCountForRange(surgery, '2026-11-01', ''), 7)
-  assert.equal(sampleCountForRange(surgery, '2026-12-01', ''), 0)
-  assert.equal(sampleCountForRange(prescriptions, '', ''), undefined)
-})
-
-test('report initially labels sample data and respects license permission', () => {
+test('report states actual values are unavailable and respects license permission', () => {
   const detail = { id: 'one', name: 'Example', status: 'active', can_manage: false, can_view_facilities: false, permissions: [], onboarding: null }
   const render = (permissions) => renderToStaticMarkup(React.createElement(OrganizationReports, { detail: { ...detail, permissions } }))
   const restricted = render([])
-  assert.match(restricted, /Sample data only/)
+  assert.match(restricted, /Actual report values are unavailable/)
+  assert.doesNotMatch(restricted, /sample|2026-/i)
   assert.match(restricted, /License-management permission is required/)
   assert.doesNotMatch(restricted, /Connection health|Report data/)
   assert.match(render(['license.manage']), /Loading linked plan/)
@@ -108,8 +91,23 @@ test('workspaces and invitations display the MediSphere platform brand', () => {
   for (const html of [dashboard, platform]) {
     assert.match(html, /MEDISPHERE \//)
     assert.match(html, /Medi<span class="brand-accent">Sphere<\/span>/)
-    assert.doesNotMatch(html, /MEDIFLOW \//)
+    assert.doesNotMatch(html, /MediFlow/)
   }
   assert.match(invitation, /Join MediSphere/)
   assert.match(invitation, /alt="MediSphere"/)
+})
+
+test('dashboard groups implemented and planned features in accessible dropdowns', () => {
+  const session = { id: 1, name: 'Example' }
+  const onSignOut = async () => {}
+  const dashboard = renderToStaticMarkup(React.createElement(Dashboard, { session, onSignOut, onPlatformWorkspace: () => {} }))
+
+  for (const group of ['Accounts', 'Reports', 'Administration', 'Monitoring', 'Subscription', 'Networks', 'Support', 'Updates']) {
+    assert.match(dashboard, new RegExp(`>${group}</span>`))
+  }
+  for (const feature of ['NHIS', 'Medical Passport', 'FHIR', 'Support tickets', 'Help center', 'Contact support', 'Latest updates', 'Release notes', 'Platform workspace']) {
+    assert.ok(dashboard.includes(feature), feature)
+  }
+  assert.match(dashboard, /aria-expanded="true" aria-controls="dashboard-navigation-accounts"/)
+  assert.match(dashboard, /id="dashboard-navigation-networks" hidden/)
 })

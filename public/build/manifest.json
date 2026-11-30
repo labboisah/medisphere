@@ -8,12 +8,12 @@
     "src": "resources/js/portal/assets/welcome-healthcare-bg.png"
   },
   "resources/js/portal/main.tsx": {
-    "file": "assets/main-burpXGr1.js",
+    "file": "assets/main-CPjuRB3t.js",
     "name": "main",
     "src": "resources/js/portal/main.tsx",
     "isEntry": true,
     "css": [
-      "assets/main-Bt0tz9Gb.css"
+      "assets/main-ReKgsDoA.css"
     ],
     "assets": [
       "assets/Figtree-Variable-nnuniQY3.ttf",

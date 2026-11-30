@@ -1,19 +1,19 @@
-# MediFlow Platform portal
+# MediSphere Platform portal
 
-The React and TypeScript portal provides the welcome page, server-managed sign-in and two-factor challenge, account security settings, and an organization dashboard after MFA verification. Users can use a one-time recovery code at sign-in and rotate their recovery-code set after fresh password confirmation and MFA verification. Organization administrators can list invitations, resend or revoke eligible invitations, and manage member roles, facility assignments, suspension, and access removal. A suspended or removed membership immediately loses access to that organization on subsequent API requests. The platform remains a non-production foundation: use synthetic data only. Monitoring, MedPass exchange, backups, and provider services are not yet available.
+The React and TypeScript portal provides the welcome page, a dedicated sign-in page at `/login`, server-managed authentication and two-factor challenge, account security settings, and an organization dashboard after MFA verification. Users can use a one-time recovery code at sign-in and rotate their recovery-code set after fresh password confirmation and MFA verification. Organization administrators can list invitations, resend or revoke eligible invitations, and manage member roles, facility assignments, suspension, and access removal. A suspended or removed membership immediately loses access to that organization on subsequent API requests. The platform remains a non-production foundation: use synthetic data only. Monitoring, MedPass exchange, backups, and provider services are not yet available.
 
 ## Run from Laravel
 
 From the project root, install the locked dependencies if needed, build the React assets, and start Laravel:
 
 ```powershell
-cd C:\laragon\www\mediflow
+cd C:\laragon\www\medisphere
 npm ci
 npm run build
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Open `http://127.0.0.1:8000`. Laravel serves the portal at `/` and its API at `/api`. The React sources are in `resources/js/portal` and Laravel Vite builds them into `public/build`. Rebuild after portal changes when not using the development server. If PHP is not on `PATH`, use the Laragon PHP executable instead. Laravel must remain running, and its database and session configuration must be valid for sign-in. Use `SESSION_SECURE_COOKIE=false` only for local HTTP; use HTTPS and secure cookies in any approved deployment.
+Open `http://127.0.0.1:8000`. Laravel serves the public portal at `/`, and the dedicated sign-in page at `/login`. Sign-in remains available only when portal access is enabled in local/testing; production access is still gated. The API is at `/api`. The React sources are in `resources/js/portal` and Laravel Vite builds them into `public/build`. Rebuild after portal changes when not using the development server. If PHP is not on `PATH`, use the Laragon PHP executable instead. Laravel must remain running, and its database and session configuration must be valid for sign-in. Use `SESSION_SECURE_COOKIE=false` only for local HTTP; use HTTPS and secure cookies in any approved deployment.
 
 For frontend development with hot reload, start Laravel as above and run `npm run dev` in a second terminal at the project root. Continue opening the Laravel address, not the Vite address; Laravel loads the development assets from Vite and handles all API requests itself. Run `npm run lint` to check the portal.
 
@@ -60,7 +60,7 @@ The linking page uses the KernelBridge Laravel package's `installation` account-
 
 After changing credentials, clear Laravel's configuration cache with `php artisan config:clear` and restart long-running application workers. The token must be issued for MEDISPHERE; do not reuse another product's token.
 
-Never put this product credential in the portal, browser storage, MediFlow Server, or source control. The account-link screen accepts a KernelBridge activation code, sends it server-to-server, and stores only public link/license/subscription identifiers and the last returned status/entitlements. The MediFlow organization UUID is the KernelBridge `business_uuid`.
+Never put this product credential in the portal, browser storage, MediFlow Server, or source control. The account-link screen accepts a KernelBridge activation code, sends it server-to-server, and stores only public link/license/subscription identifiers and the last returned status/entitlements. The MediSphere organization UUID is the KernelBridge `business_uuid`.
 
 An organization administrator or user with `servers.manage` can choose **Servers → Generate Server Activation Code** and enter the displayed code on the MediFlow Server platform-account activation page. An approved active account link and an available installation slot are required. The account-bound code is single-use and expires after 24 hours. It reserves a slot until used or expired; there is not yet a way to cancel an individual unused code. The Server binds its own installation identity at activation and verifies the signed entitlement snapshot. Legacy registered installations may continue using their existing ID-bound code flow and individual revocation. Unlinking the account revokes all installations and outstanding codes.
 
