@@ -70,7 +70,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
   const [facilityOptions, setFacilityOptions] = useState<Facility[]>([])
   const [facilityOptionsError, setFacilityOptionsError] = useState('')
   const [facilityOptionsLoadedFor, setFacilityOptionsLoadedFor] = useState<string | null>(null)
-  const [facilityOptionsReload, setFacilityOptionsReload] = useState(0)
   const [editingMembership, setEditingMembership] = useState<string | null>(null)
   const [memberRole, setMemberRole] = useState('')
   const [memberStatus, setMemberStatus] = useState<'active' | 'suspended'>('active')
@@ -154,7 +153,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
     if (manageInvitations || manageUsers) availableRoles(id).then((value) => { if (active) { setRoles(value); setRoleError('') } })
       .catch((cause: unknown) => { if (active) setRoleError(managementError(cause)) })
     return () => { active = false }
-  }, [id, detail, membershipReload, view, facilityOptionsReload])
+  }, [id, detail, membershipReload, view])
 
   useEffect(() => {
     if (view !== 'license' && view !== 'servers') return
@@ -484,7 +483,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           </li>)}</ul>)}
       </section>}
       {((view === 'license' && detail.permissions.includes('license.manage')) || ((view === 'servers' || view === 'sync') && detail.permissions.includes('servers.manage'))) && <section className="dashboard-panel licensing-management">
-        <h4>{view === 'license' ? 'KernelBridge licensing' : view === 'sync' ? 'Operational sync' : 'MediFlow servers'}</h4>
+        <h4>{view === 'license' ? 'KernelBridge licensing' : view === 'sync' ? 'Operational sync' : 'MediSphere Servers'}</h4>
         <p>{view === 'license' ? 'Link this organization to its MEDISPHERE license. Account-link activation codes are not stored in MediSphere.' : view === 'sync' ? 'Monitor server health and manage sync enrollment. Only operational health and enabled modules are synchronized, not patient, clinical or financial records.' : 'View this organization’s activated servers and manage activation codes.'}</p>
         {licensingError && <p className="auth-error" role="alert">{licensingError}</p>}
         {!licensingOverview && !licensingError && <Loading message="Loading licensing status..." />}
@@ -526,7 +525,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
               <option value="">Select a facility</option>
               {facilityOptions.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}
             </select>
-            <button type="button" onClick={() => { setFacilityOptionsError(''); setFacilityOptionsLoadedFor(null); setFacilityOptionsReload((value) => value + 1) }}>Reload facilities</button>
             {facilityOptionsLoading && <p>Loading facilities...</p>}
             {facilityOptionsError && <p className="auth-error" role="alert">Could not load facilities: {facilityOptionsError}</p>}
             {!facilityOptionsLoading && !facilityOptionsError && facilityOptions.length === 0 && <p>No facilities were returned for this organization. Check that the facility belongs to this organization.</p>}
@@ -537,7 +535,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           <h5>Activated servers</h5>
           <p>Installation details are retrieved from KernelBridge. License verification is separate from operational health. Facility assignment is not yet generally available.</p>
           {view === 'sync' && <p>Generate a sync enrollment code for an active server, then enter it in that server's Operational sync section. Automatic delivery requires the server connector and schedulers to be running.</p>}
-          <button type="button" onClick={() => { setActivatedList(null); setActivatedError(''); setActivatedReload((value) => value + 1) }}>Refresh activated servers</button>
+          <button className="dashboard-action" type="button" onClick={() => { setActivatedList(null); setActivatedError(''); setActivatedReload((value) => value + 1) }}>Refresh activated servers</button>
           {activatedError && <p className="auth-error" role="alert">Could not load activated servers: {activatedError}</p>}
           {!activatedList && !activatedError && <Loading message="Loading activated servers..." />}
           {activatedList && !activatedList.operational_sync_enrollment_enabled && <p>Sync enrollment is disabled. Ask the deployment administrator to enable it for this test environment.</p>}
@@ -574,7 +572,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           </>}
           {view === 'servers' && <>
           <h5>Previously registered installations</h5>
-          {licensingOverview.installations.length === 0 ? <p>No MediFlow servers registered.</p> :
+          {licensingOverview.installations.length === 0 ? <p>No MediSphere servers registered.</p> :
             <ul className="management-facilities">{licensingOverview.installations.map((item) => <li key={item.id}>
               <div><strong>{item.name}</strong><br /><span>{item.facility_name || 'Facility unavailable'} · {item.status}{item.activation_code_expires_at ? ` · Code expires ${new Date(item.activation_code_expires_at).toLocaleString()}` : ''}</span><br /><code>{item.installation_uuid}</code></div>
               <div className="management-actions">
