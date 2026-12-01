@@ -126,14 +126,12 @@ class KernelBridgeLicensingTest extends TestCase
 
         $this->postJson('/api/v1/server-activations/exchange', [
             'activation_code' => $platformCode,
-            'installation_uuid' => $registration['installation_uuid'],
             'email' => $administrator->email,
             'password' => 'wrong-password',
         ])->assertUnprocessable();
 
         $this->postJson('/api/v1/server-activations/exchange', [
-            'activation_code' => $platformCode,
-            'installation_uuid' => (string) Str::uuid(),
+            'activation_code' => 'MSP-INVALID-CODE',
             'email' => $administrator->email,
             'password' => 'platform-admin-password',
         ])->assertUnprocessable();
@@ -142,14 +140,12 @@ class KernelBridgeLicensingTest extends TestCase
         $unrelatedUser->forceFill(['password' => Hash::make('platform-admin-password')])->save();
         $this->postJson('/api/v1/server-activations/exchange', [
             'activation_code' => $platformCode,
-            'installation_uuid' => $registration['installation_uuid'],
             'email' => $unrelatedUser->email,
             'password' => 'platform-admin-password',
         ])->assertUnprocessable();
 
         $this->postJson('/api/v1/server-activations/exchange', [
             'activation_code' => $platformCode,
-            'installation_uuid' => $registration['installation_uuid'],
             'email' => $administrator->email,
             'password' => 'platform-admin-password',
         ])->assertOk()

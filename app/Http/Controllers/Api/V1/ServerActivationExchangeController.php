@@ -17,7 +17,6 @@ class ServerActivationExchangeController
     {
         $data = $request->validate([
             'activation_code' => ['required', 'string', 'max:255'],
-            'installation_uuid' => ['required', 'uuid'],
             'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
@@ -28,11 +27,10 @@ class ServerActivationExchangeController
             return response()->json(['message' => 'Activation code or account credentials are invalid or unauthorized.'], 422);
         }
 
-        $installationUuid = Str::lower($data['installation_uuid']);
         $activationCode = trim($data['activation_code']);
-        $activation = DB::transaction(function () use ($user, $installationUuid, $activationCode): ?array {
+        $activation = DB::transaction(function () use ($user, $activationCode): ?array {
             $installation = ServerInstallation::query()
-                ->where('installation_uuid', $installationUuid)
+                ->where('activation_code_hash', ServerActivationCode::hash($activationCode))
                 ->lockForUpdate()
                 ->first();
 
