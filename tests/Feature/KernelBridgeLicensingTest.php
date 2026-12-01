@@ -136,7 +136,7 @@ class KernelBridgeLicensingTest extends TestCase
             'email' => $administrator->email,
             'password' => 'platform-admin-password',
         ])->assertUnprocessable()
-            ->assertJsonPath('code', 'activation_code_invalid');
+            ->assertJsonPath('code', 'activation_code_not_found');
 
         $unrelatedUser = User::factory()->create();
         $unrelatedUser->forceFill(['password' => Hash::make('platform-admin-password')])->save();
@@ -214,7 +214,7 @@ class KernelBridgeLicensingTest extends TestCase
             'email' => $administrator->email,
             'password' => 'platform-admin-password',
         ])->assertUnprocessable()
-            ->assertJsonPath('code', 'activation_code_invalid');
+            ->assertJsonPath('code', 'activation_code_not_found');
 
         $this->postJson('/api/v1/server-activations/exchange', [
             'activation_code' => $platformCode,
@@ -266,6 +266,55 @@ class KernelBridgeLicensingTest extends TestCase
 
         $this->assertNull($installation->fresh()->activation_code_hash);
         $this->assertNull($installation->fresh()->encrypted_kernelbridge_activation_code);
+    }
+
+    public function test_server_activation_exchange_reports_expired_unissued_and_missing_kernelbridge_codes_separately(): void
+    {
+        $organization = Organization::factory()->create();
+        $administrator = $this->administrator($organization);
+        $administrator->forceFill(['password' => Hash::make('platform-admin-password')])->save();
+        $facility = Facility::factory()->for($organization)->create();
+        KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [],
+            'verified_at' => now(),
+        ]);
+        $codes = [
+            'expired' => 'MSP-EXPIRED-CODE',
+            'unissued' => 'MSP-UNISSUED-CODE',
+            'missing_kernelbridge' => 'MSP-MISSING-KERNELBRIDGE-CODE',
+        ];
+        foreach ($codes as $type => $code) {
+            ServerInstallation::query()->create([
+                'organization_id' => $organization->id,
+                'facility_id' => $facility->id,
+                'installation_uuid' => (string) Str::uuid(),
+                'name' => 'Test server '.$type,
+                'status' => $type === 'unissued' ? 'registered' : 'activation_code_issued',
+                'activation_code_hash' => hash_hmac('sha256', $code, (string) config('app.key')),
+                'activation_code_expires_at' => $type === 'expired' ? now()->subMinute() : now()->addDay(),
+                'encrypted_kernelbridge_activation_code' => $type === 'missing_kernelbridge' ? null : 'KBI-TEST-CODE',
+                'registered_by' => $administrator->id,
+            ]);
+        }
+
+        foreach ([
+            'expired' => 'activation_code_expired',
+            'unissued' => 'activation_code_not_issued',
+            'missing_kernelbridge' => 'kernelbridge_activation_code_missing',
+        ] as $type => $errorCode) {
+            $this->postJson('/api/v1/server-activations/exchange', [
+                'activation_code' => $codes[$type],
+                'email' => $administrator->email,
+                'password' => 'platform-admin-password',
+            ])->assertStatus($type === 'missing_kernelbridge' ? 409 : 422)
+                ->assertJsonPath('code', $errorCode);
+        }
     }
 
     public function test_refresh_unlink_and_individual_revocation_update_local_state_after_kernelbridge_confirms(): void
