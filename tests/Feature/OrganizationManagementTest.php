@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Facility;
+use App\Models\KernelBridgeAccountLink;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class OrganizationManagementTest extends TestCase
@@ -16,6 +18,15 @@ class OrganizationManagementTest extends TestCase
 
     private function membership(User $user, Organization $organization, string $role, ?Facility $facility = null, string $status = 'active'): void
     {
+        KernelBridgeAccountLink::query()->firstOrCreate(['organization_id' => $organization->id], [
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [['key' => 'facility_management', 'enabled' => true]],
+            'verified_at' => now(),
+        ]);
         Membership::factory()->create([
             'user_id' => $user->id,
             'organization_id' => $organization->id,

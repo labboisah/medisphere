@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Facility;
+use App\Models\KernelBridgeAccountLink;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ManagementAuditTest extends TestCase
@@ -17,10 +19,25 @@ class ManagementAuditTest extends TestCase
     use RefreshDatabase;
     use WithoutOnboardingGate;
 
+    private function enableFacilityManagement(Organization $organization): void
+    {
+        KernelBridgeAccountLink::create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [['key' => 'facility_management', 'enabled' => true]],
+            'verified_at' => now(),
+        ]);
+    }
+
     public function test_management_activity_records_actor_scope_and_outcome_without_request_contents(): void
     {
         $user = User::factory()->create();
         $organization = Organization::factory()->create();
+        $this->enableFacilityManagement($organization);
         $facility = Facility::factory()->for($organization)->create();
         Membership::factory()->create([
             'user_id' => $user->id,
@@ -51,6 +68,7 @@ class ManagementAuditTest extends TestCase
     {
         $user = User::factory()->create();
         $organization = Organization::factory()->create();
+        $this->enableFacilityManagement($organization);
         Membership::factory()->create([
             'user_id' => $user->id,
             'organization_id' => $organization->id,
@@ -72,6 +90,7 @@ class ManagementAuditTest extends TestCase
     {
         $user = User::factory()->create();
         $organization = Organization::factory()->create();
+        $this->enableFacilityManagement($organization);
         Membership::factory()->create([
             'user_id' => $user->id,
             'organization_id' => $organization->id,

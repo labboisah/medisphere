@@ -11,12 +11,19 @@ export function managementError(error: unknown): string {
 }
 
 export type Organization = { id: string; name: string; status: string }
-export type OrganizationDetail = Organization & { can_manage: boolean; can_view_facilities: boolean; permissions: string[]; onboarding: {
+export type OrganizationDetail = Organization & {
+  can_manage: boolean
+  can_view_facilities: boolean
+  facility_management_enabled: boolean
+  facility_limit: number | null
+  permissions: string[]
+  onboarding: {
   legal_name: string; organization_type: string; ownership_type: string; owner_name: string
   registration_authority: string; registration_number: string; address_line_1: string; address_line_2: string | null
   city: string; state_region: string; postal_code: string | null; country: string
   notice_version: string; authority_confirmed: boolean; processing_consent: boolean; accepted_at: string; accepted_by_name: string | null
-} | null }
+} | null
+}
 export type Facility = { id: string; organization_id: string; name: string; status: string; locale: string | null; time_zone: string | null }
 export type OrganizationRole = { id: string; name: string; permissions: string[] }
 export type AvailableRole = Pick<OrganizationRole, 'id' | 'name'>

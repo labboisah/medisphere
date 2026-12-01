@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Organization;
+use App\Support\OrganizationFacilityEntitlements;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class FacilityController
 {
-    public function index(Request $request, Organization $organization): JsonResponse
+    public function index(Request $request, Organization $organization, OrganizationFacilityEntitlements $entitlements): JsonResponse
     {
+        $entitlements->requireEnabled($organization);
         $user = $request->user();
         OrganizationAccess::requireMember($user, $organization);
         $perPage = max(1, min((int) $request->query('per_page', 25), 100));
@@ -32,27 +35,36 @@ class FacilityController
             ->paginate($perPage, ['id', 'organization_id', 'name', 'status', 'locale', 'time_zone']));
     }
 
-    public function store(Request $request, Organization $organization): JsonResponse
+    public function store(Request $request, Organization $organization, OrganizationFacilityEntitlements $entitlements): JsonResponse
     {
         OrganizationAccess::requirePermission($request->user(), $organization, 'facilities.manage');
+        $entitlements->requireEnabled($organization);
         $validated = $this->validateFacility($request, $organization);
-        $facility = $organization->facilities()->create($validated)->refresh();
+        $facility = DB::transaction(function () use ($organization, $validated, $entitlements) {
+            $lockedOrganization = Organization::query()->lockForUpdate()->findOrFail($organization->id);
+            $entitlements->requireEnabled($lockedOrganization);
+            $entitlements->requireCapacity($lockedOrganization);
+
+            return $lockedOrganization->facilities()->create($validated)->refresh();
+        });
 
         return response()->json(['data' => $facility->only(['id', 'organization_id', 'name', 'status', 'locale', 'time_zone'])], 201);
     }
 
-    public function show(Request $request, Organization $organization, string $facility): JsonResponse
+    public function show(Request $request, Organization $organization, string $facility, OrganizationFacilityEntitlements $entitlements): JsonResponse
     {
         OrganizationAccess::requireMember($request->user(), $organization);
+        $entitlements->requireEnabled($organization);
         $record = $organization->facilities()->findOrFail($facility);
         abort_unless(OrganizationAccess::canViewFacility($request->user(), $organization, $record->id), 403);
 
         return response()->json(['data' => $record->only(['id', 'organization_id', 'name', 'status', 'locale', 'time_zone'])]);
     }
 
-    public function update(Request $request, Organization $organization, string $facility): JsonResponse
+    public function update(Request $request, Organization $organization, string $facility, OrganizationFacilityEntitlements $entitlements): JsonResponse
     {
         OrganizationAccess::requirePermission($request->user(), $organization, 'facilities.manage');
+        $entitlements->requireEnabled($organization);
         $record = $organization->facilities()->findOrFail($facility);
         $record->update($this->validateFacility($request, $organization, $record->id));
 

@@ -8,6 +8,7 @@ use App\Models\ServerInstallation;
 use App\Support\KernelBridgeAccountLinkManager;
 use App\Support\KernelBridgeLicensingException;
 use App\Support\KernelBridgeLicensingClient;
+use App\Support\OrganizationFacilityEntitlements;
 use App\Support\ServerActivationCode;
 use App\Support\OperationalSyncHealth;
 use Illuminate\Http\JsonResponse;
@@ -190,9 +191,14 @@ class OrganizationLicensingController
         ]])->header('Cache-Control', 'no-store, private');
     }
 
-    public function registerInstallation(Request $request, Organization $organization): JsonResponse
+    public function registerInstallation(
+        Request $request,
+        Organization $organization,
+        OrganizationFacilityEntitlements $facilityEntitlements,
+    ): JsonResponse
     {
         OrganizationAccess::requirePermission($request->user(), $organization, 'servers.manage');
+        $facilityEntitlements->requireEnabled($organization);
         $data = $request->validate([
             'facility_id' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:255'],
