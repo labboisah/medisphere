@@ -8,6 +8,7 @@ use App\Models\ServerInstallation;
 use App\Support\KernelBridgeAccountLinkManager;
 use App\Support\KernelBridgeLicensingException;
 use App\Support\KernelBridgeLicensingClient;
+use App\Support\ServerActivationCode;
 use App\Support\OperationalSyncHealth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -229,10 +230,16 @@ class OrganizationLicensingController
             return $this->error($exception);
         }
 
+        $platformCode = ServerActivationCode::generate();
+        $record->forceFill([
+            'activation_code_hash' => ServerActivationCode::hash($platformCode),
+            'encrypted_kernelbridge_activation_code' => $issued['activation_code'],
+        ])->save();
+
         return response()->json([
             'data' => [
                 'installation_uuid' => $record->installation_uuid,
-                'activation_code' => $issued['activation_code'],
+                'activation_code' => $platformCode,
                 'expires_at' => $issued['expires_at'],
             ],
         ], 201)->header('Cache-Control', 'no-store, private');

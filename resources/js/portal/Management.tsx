@@ -317,7 +317,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   }
 
   async function generateCode() {
-    if (!window.confirm('Generate a single-use server activation code? This reserves a license slot for up to 24 hours, even if the code is lost or unused.')) return
+    if (!window.confirm('Generate a generic KernelBridge enrollment code for an unregistered integration? This reserves a license slot for up to 24 hours.')) return
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null); setEnrollmentCode(null)
     try {
       setEnrollmentCode(await generateServerActivationCode(id))
@@ -338,7 +338,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   }
 
   async function issueCode(item: ServerInstallation) {
-    if (!window.confirm(`Issue a one-time activation code for ${item.name}? This reserves an installation slot and expires in 24 hours.`)) return
+    if (!window.confirm(`Issue a MediSphere Platform activation code for ${item.name}? This reserves an installation slot and expires in 24 hours.`)) return
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
     try {
       const result = await issueInstallationActivationCode(id, item.id)
@@ -515,22 +515,22 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
             <button className="button button-primary" disabled={licensingBusy} type="submit">{licensingBusy ? 'Linking...' : 'Link account'}</button>
           </form>}
           {view === 'servers' && <>
-          <p>Generate a single-use code and enter it on the MediFlow Server. Each code reserves a license slot and expires in 24 hours; the activated server entitlement follows the license.</p>
-          <button className="button button-primary" type="button" disabled={licensingBusy || !licenseCanIssue || enrollmentCode !== null} onClick={() => { void generateCode() }}>Generate Server Activation Code</button>
-          {!licenseCanIssue && <p>An approved, active license is required to generate a server activation code.</p>}
+          <p>MediSphere Server activation requires a registered installation and a Platform code issued below. The generic KernelBridge enrollment codes in this section are for unregistered integrations and are not accepted by the MediSphere activation screen.</p>
+          <button className="button button-primary" type="button" disabled={licensingBusy || !licenseCanIssue || enrollmentCode !== null} onClick={() => { void generateCode() }}>Generate Generic KernelBridge Code</button>
+          {!licenseCanIssue && <p>An approved, active license is required to generate a generic KernelBridge code.</p>}
           {enrollmentCode && <div className="installation-activation-code" role="alert">
-            <strong>Copy this activation code to the MediFlow server now</strong>
-            <p>Expires {new Date(enrollmentCode.expires_at).toLocaleString()}. Keep it private and do not place it in logs. It can be used only once and may already have been used.</p>
+            <strong>Generic KernelBridge enrollment code</strong>
+            <p>This code is not accepted by the MediSphere activation screen. It expires {new Date(enrollmentCode.expires_at).toLocaleString()}.</p>
             <code className="mfa-secret">{enrollmentCode.activation_code}</code>
             <button className="dashboard-action" type="button" onClick={() => setEnrollmentCode(null)}>Hide activation code</button>
           </div>}
-          <h5>Saved server activation codes</h5>
-          <p>Codes created after this feature was enabled can be revealed until they expire. Usage status is not synchronized, so a listed code may already have been used. Unused codes reserve a slot until expiry.</p>
+          <h5>Saved generic KernelBridge enrollment codes</h5>
+          <p>These are not accepted by the MediSphere activation screen. Codes can be revealed until expiry; usage status is not synchronized.</p>
           {savedCodesError && <p className="auth-error" role="alert">Could not load saved codes: {savedCodesError}</p>}
           {!savedCodes && !savedCodesError && <Loading message="Loading saved codes..." />}
           {savedCodes && (savedCodes.length === 0 ? <p>No saved unexpired codes.</p> :
             <ul className="management-facilities">{savedCodes.map((code) => <li key={code.id}>
-              <div><strong>Server activation code</strong><br /><span>Created {new Date(code.created_at).toLocaleString()} · Expires {new Date(code.expires_at).toLocaleString()}</span></div>
+              <div><strong>Generic KernelBridge code</strong><br /><span>Created {new Date(code.created_at).toLocaleString()} · Expires {new Date(code.expires_at).toLocaleString()}</span></div>
               <button type="button" disabled={licensingBusy} onClick={() => { void revealCode(code.id) }}>Show code</button>
             </li>)}</ul>)}
           </>}
@@ -575,8 +575,8 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
           </>}
           {view === 'servers' && <>
           {issuedCode && <div className="installation-activation-code" role="alert">
-            <strong>Copy this activation code to the MediFlow server now</strong>
-            <p>This code is shown only once here and expires {new Date(issuedCode.expires_at).toLocaleString()}. Do not share it or place it in logs.</p>
+            <strong>Copy this MediSphere Platform activation code to the server now</strong>
+            <p>This code is bound to this installation ID and expires {new Date(issuedCode.expires_at).toLocaleString()}. Keep it private and do not place it in logs.</p>
             <p>Installation ID: <code>{issuedCode.installation_uuid}</code></p>
             <code className="mfa-secret">{issuedCode.activation_code}</code>
             <button className="dashboard-action" type="button" onClick={() => setIssuedCode(null)}>Hide activation code</button>

@@ -64,7 +64,13 @@ class KernelBridgeAccountLinkManager
             ServerInstallation::query()
                 ->where('organization_id', $link->organization_id)
                 ->where('status', '!=', 'revoked')
-                ->update(['status' => 'revoked', 'updated_at' => now()]);
+                ->update([
+                    'status' => 'revoked',
+                    'activation_code_hash' => null,
+                    'encrypted_kernelbridge_activation_code' => null,
+                    'activation_code_expires_at' => null,
+                    'updated_at' => now(),
+                ]);
         });
 
         return $link->refresh();
@@ -73,7 +79,12 @@ class KernelBridgeAccountLinkManager
     public function revokeInstallation(KernelBridgeAccountLink $link, ServerInstallation $installation): ServerInstallation
     {
         $this->client->revokeInstallation($link, $installation);
-        $installation->forceFill(['status' => 'revoked'])->save();
+        $installation->forceFill([
+            'status' => 'revoked',
+            'activation_code_hash' => null,
+            'encrypted_kernelbridge_activation_code' => null,
+            'activation_code_expires_at' => null,
+        ])->save();
 
         return $installation->refresh();
     }

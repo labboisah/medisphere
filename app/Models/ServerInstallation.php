@@ -16,6 +16,7 @@ class ServerInstallation extends Model
     {
         return [
             'activation_code_expires_at' => 'datetime',
+            'encrypted_kernelbridge_activation_code' => 'encrypted',
         ];
     }
 

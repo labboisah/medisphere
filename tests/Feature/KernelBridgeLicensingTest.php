@@ -17,6 +17,7 @@ use App\Support\OperationalSyncIngestor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -39,6 +40,7 @@ class KernelBridgeLicensingTest extends TestCase
 
     public function test_admin_links_account_and_issues_installation_bound_code_without_persisting_code_or_credential(): void
     {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $organization = Organization::factory()->create();
         $administrator = $this->administrator($organization);
         $facility = Facility::factory()->for($organization)->create();
@@ -103,18 +105,57 @@ class KernelBridgeLicensingTest extends TestCase
             ->assertCreated()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.installation_uuid', $registration['installation_uuid'])
-            ->assertJsonPath('data.activation_code', 'ONE-TIME-SECRET')
             ->assertJsonPath('data.expires_at', $expiresAt);
-        $this->assertSame('ONE-TIME-SECRET', $code->json('data.activation_code'));
+        $this->assertIsString($code->json('data.activation_code'));
         $activationRequest = Http::recorded(fn (ClientRequest $request) => str_ends_with($request->url(), '/activation-codes'))->last()[0];
         $activationRequestPayload = $activationRequest->data();
         $this->assertSame('https://kernelbridge.test/api/v1/platform/account-links/'.$linkUuid.'/activation-codes', $activationRequest->url());
         $this->assertSame($registration['installation_uuid'], $activationRequestPayload['installation_uuid']);
         $this->assertSame('Main clinic server', $activationRequestPayload['device_name']);
         $this->assertSame('activation_code_issued', ServerInstallation::query()->findOrFail($registration['id'])->status);
-        $this->assertDatabaseMissing('server_installations', ['activation_code' => 'ONE-TIME-SECRET']);
         $this->assertDatabaseMissing('server_installations', ['credential' => 'test-product-credential']);
         Http::assertSent(fn (ClientRequest $request) => $request->hasHeader('Authorization', 'Bearer test-product-credential'));
+
+        $administrator->forceFill(['password' => Hash::make('platform-admin-password')])->save();
+        $platformCode = $code->json('data.activation_code');
+        $this->assertMatchesRegularExpression('/\AMSP-[A-Za-z0-9]{48}\z/', $platformCode);
+        $this->assertNotSame('ONE-TIME-SECRET', $platformCode);
+        $storedInstallation = DB::table('server_installations')->where('id', $registration['id'])->first();
+        $this->assertSame(hash_hmac('sha256', $platformCode, (string) config('app.key')), $storedInstallation->activation_code_hash);
+        $this->assertNotSame('ONE-TIME-SECRET', $storedInstallation->encrypted_kernelbridge_activation_code);
+
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $platformCode,
+            'installation_uuid' => $registration['installation_uuid'],
+            'email' => $administrator->email,
+            'password' => 'wrong-password',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $platformCode,
+            'installation_uuid' => (string) Str::uuid(),
+            'email' => $administrator->email,
+            'password' => 'platform-admin-password',
+        ])->assertUnprocessable();
+
+        $unrelatedUser = User::factory()->create();
+        $unrelatedUser->forceFill(['password' => Hash::make('platform-admin-password')])->save();
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $platformCode,
+            'installation_uuid' => $registration['installation_uuid'],
+            'email' => $unrelatedUser->email,
+            'password' => 'platform-admin-password',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $platformCode,
+            'installation_uuid' => $registration['installation_uuid'],
+            'email' => $administrator->email,
+            'password' => 'platform-admin-password',
+        ])->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.installation_uuid', $registration['installation_uuid'])
+            ->assertJsonPath('data.activation_code', 'ONE-TIME-SECRET');
     }
 
     public function test_refresh_unlink_and_individual_revocation_update_local_state_after_kernelbridge_confirms(): void
@@ -138,6 +179,8 @@ class KernelBridgeLicensingTest extends TestCase
             'installation_uuid' => (string) Str::uuid(),
             'name' => 'Test server',
             'status' => 'activation_code_issued',
+            'activation_code_hash' => hash_hmac('sha256', 'MSP-REVOKE-TEST', (string) config('app.key')),
+            'encrypted_kernelbridge_activation_code' => 'KBI-REVOKE-TEST',
             'registered_by' => $administrator->id,
         ]);
         Http::fake(function (ClientRequest $request) use ($link, $installation, $organization) {
@@ -181,11 +224,26 @@ class KernelBridgeLicensingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'revoked');
         $this->assertSame('revoked', $installation->fresh()->status);
+        $this->assertNull($installation->fresh()->activation_code_hash);
+        $this->assertNull($installation->fresh()->encrypted_kernelbridge_activation_code);
+
+        $pendingInstallation = ServerInstallation::query()->create([
+            'organization_id' => $organization->id,
+            'facility_id' => $facility->id,
+            'installation_uuid' => (string) Str::uuid(),
+            'name' => 'Pending server',
+            'status' => 'activation_code_issued',
+            'activation_code_hash' => hash_hmac('sha256', 'MSP-UNLINK-TEST', (string) config('app.key')),
+            'encrypted_kernelbridge_activation_code' => 'KBI-UNLINK-TEST',
+            'registered_by' => $administrator->id,
+        ]);
 
         $this->deleteJson("/api/v1/organizations/{$organization->id}/licensing/link")
             ->assertOk()
             ->assertJsonPath('data.status', 'revoked');
         $this->assertSame('revoked', $link->fresh()->status);
+        $this->assertNull($pendingInstallation->fresh()->activation_code_hash);
+        $this->assertNull($pendingInstallation->fresh()->encrypted_kernelbridge_activation_code);
     }
 
     public function test_missing_credentials_and_product_mismatch_fail_without_success_fallback(): void
