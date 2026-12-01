@@ -28,7 +28,6 @@ class ManagementAuditTest extends TestCase
             'product_code' => 'MEDISPHERE',
             'status' => 'approved',
             'license_status' => 'active',
-            'entitlements' => [['key' => 'facility_management', 'enabled' => true]],
             'verified_at' => now(),
         ]);
     }
