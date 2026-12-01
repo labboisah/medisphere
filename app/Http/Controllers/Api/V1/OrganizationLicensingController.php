@@ -227,11 +227,23 @@ class OrganizationLicensingController
         try {
             $issued = $links->issueActivationCode($accountLink, $record);
         } catch (KernelBridgeLicensingException $exception) {
-            return $this->error($exception);
+            $existingCode = $record->encrypted_kernelbridge_activation_code;
+            if ($exception->errorCode !== 'installation_already_active'
+                || ! is_string($existingCode)
+                || trim($existingCode) === '') {
+                return $this->error($exception);
+            }
+
+            $issued = [
+                'activation_code' => $existingCode,
+                'expires_at' => now()->addDay()->toISOString(),
+            ];
         }
 
         $platformCode = ServerActivationCode::generate();
         $record->forceFill([
+            'status' => 'activation_code_issued',
+            'activation_code_expires_at' => $issued['expires_at'],
             'activation_code_hash' => ServerActivationCode::hash($platformCode),
             'encrypted_kernelbridge_activation_code' => $issued['activation_code'],
         ])->save();

@@ -157,6 +157,117 @@ class KernelBridgeLicensingTest extends TestCase
             ->assertJsonPath('data.activation_code', 'ONE-TIME-SECRET');
     }
 
+    public function test_active_installation_can_recover_with_a_fresh_platform_code_without_replacing_its_kernelbridge_credential(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $organization = Organization::factory()->create();
+        $administrator = $this->administrator($organization);
+        $administrator->forceFill(['password' => Hash::make('platform-admin-password')])->save();
+        $facility = Facility::factory()->for($organization)->create();
+        $link = KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [],
+            'verified_at' => now(),
+        ]);
+        $oldPlatformCode = 'MSP-OLD-PLATFORM-CODE';
+        $installation = ServerInstallation::query()->create([
+            'organization_id' => $organization->id,
+            'facility_id' => $facility->id,
+            'installation_uuid' => (string) Str::uuid(),
+            'name' => 'Main clinic server',
+            'status' => 'activation_code_issued',
+            'activation_code_hash' => hash_hmac('sha256', $oldPlatformCode, (string) config('app.key')),
+            'activation_code_expires_at' => now()->subMinute(),
+            'encrypted_kernelbridge_activation_code' => 'KBI-REDEEMED-CODE',
+            'registered_by' => $administrator->id,
+        ]);
+        Http::fake([
+            '*activation-codes' => Http::response([
+                'success' => false,
+                'error' => [
+                    'code' => 'installation_already_active',
+                    'message' => 'This installation is already active for the linked platform account.',
+                ],
+            ], 409),
+        ]);
+
+        $issued = $this->actingAsMfa($administrator)
+            ->postJson("/api/v1/organizations/{$organization->id}/installations/{$installation->id}/activation-code")
+            ->assertCreated()
+            ->assertJsonPath('data.installation_uuid', $installation->installation_uuid);
+        $platformCode = $issued->json('data.activation_code');
+        $this->assertMatchesRegularExpression('/\AMSP-[A-Za-z0-9]{48}\z/', $platformCode);
+        $this->assertGreaterThan(now()->timestamp, strtotime($issued->json('data.expires_at')));
+
+        $stored = $installation->fresh();
+        $this->assertSame('activation_code_issued', $stored->status);
+        $this->assertSame('KBI-REDEEMED-CODE', $stored->encrypted_kernelbridge_activation_code);
+        $this->assertSame(hash_hmac('sha256', $platformCode, (string) config('app.key')), $stored->activation_code_hash);
+
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $oldPlatformCode,
+            'email' => $administrator->email,
+            'password' => 'platform-admin-password',
+        ])->assertUnprocessable()
+            ->assertJsonPath('code', 'activation_code_invalid');
+
+        $this->postJson('/api/v1/server-activations/exchange', [
+            'activation_code' => $platformCode,
+            'email' => $administrator->email,
+            'password' => 'platform-admin-password',
+        ])->assertOk()
+            ->assertJsonPath('data.installation_uuid', $installation->installation_uuid)
+            ->assertJsonPath('data.activation_code', 'KBI-REDEEMED-CODE');
+
+        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/activation-codes')
+            && $request->data()['installation_uuid'] === $installation->installation_uuid);
+    }
+
+    public function test_active_installation_without_a_saved_kernelbridge_code_is_not_given_a_recovery_code(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $organization = Organization::factory()->create();
+        $administrator = $this->administrator($organization);
+        $facility = Facility::factory()->for($organization)->create();
+        $link = KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [],
+            'verified_at' => now(),
+        ]);
+        $installation = ServerInstallation::query()->create([
+            'organization_id' => $organization->id,
+            'facility_id' => $facility->id,
+            'installation_uuid' => (string) Str::uuid(),
+            'name' => 'Main clinic server',
+            'status' => 'registered',
+            'registered_by' => $administrator->id,
+        ]);
+        Http::fake([
+            '*activation-codes' => Http::response([
+                'success' => false,
+                'error' => ['code' => 'installation_already_active', 'message' => 'Already active.'],
+            ], 409),
+        ]);
+
+        $this->actingAsMfa($administrator)
+            ->postJson("/api/v1/organizations/{$organization->id}/installations/{$installation->id}/activation-code")
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'installation_already_active');
+
+        $this->assertNull($installation->fresh()->activation_code_hash);
+        $this->assertNull($installation->fresh()->encrypted_kernelbridge_activation_code);
+    }
+
     public function test_refresh_unlink_and_individual_revocation_update_local_state_after_kernelbridge_confirms(): void
     {
         $organization = Organization::factory()->create();

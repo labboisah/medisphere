@@ -338,7 +338,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   }
 
   async function issueCode(item: ServerInstallation) {
-    if (!window.confirm(`Issue a MediSphere Platform activation code for ${item.name}? This reserves an installation slot and expires in 24 hours.`)) return
+    if (!window.confirm(`Issue or recover a MediSphere Platform activation code for ${item.name}? It expires in 24 hours and is bound to this registered installation.`)) return
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
     try {
       const result = await issueInstallationActivationCode(id, item.id)

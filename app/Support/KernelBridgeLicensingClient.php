@@ -222,6 +222,9 @@ class KernelBridgeLicensingClient
         if ($status === 404) {
             throw new KernelBridgeLicensingException('licensing_record_not_found', 'The KernelBridge licensing record was not found.', 404);
         }
+        if ($status === 409 && data_get($body, 'error.code') === 'installation_already_active') {
+            throw new KernelBridgeLicensingException('installation_already_active', 'This installation is already active in KernelBridge.', 409);
+        }
         if ($status === 409 || $status === 422) {
             throw new KernelBridgeLicensingException('licensing_request_conflict', 'KernelBridge rejected this licensing request. Check the activation code, account link, and installation binding.', 422);
         }
