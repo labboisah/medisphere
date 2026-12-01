@@ -5,7 +5,6 @@ import {
   facilities,
   activatedServers,
   availableRoles,
-  generateServerActivationCode,
   invitations,
   inviteMember,
   issueInstallationActivationCode,
@@ -19,18 +18,15 @@ import {
   registerServerInstallation,
   removeMembership,
   refreshKernelBridgeLink,
-  revealServerEnrollmentCode,
   revokeServerInstallation,
   revokeOperationalSync,
   resendInvitation,
   revokeInvitation,
   saveFacility,
-  serverEnrollmentCodes,
   unlinkKernelBridgeAccount,
   updateMembership,
   type Facility,
   type ActivatedServer,
-  type EnrollmentCodeSummary,
   type Invitation,
   type KernelBridgeLicenseLink,
   type Membership,
@@ -86,10 +82,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
   const [installationName, setInstallationName] = useState('')
   const [installationFacilityId, setInstallationFacilityId] = useState('')
   const [issuedCode, setIssuedCode] = useState<{ installation_uuid: string; activation_code: string; expires_at: string } | null>(null)
-  const [enrollmentCode, setEnrollmentCode] = useState<{ id: string; activation_code: string; expires_at: string } | null>(null)
-  const [savedCodes, setSavedCodes] = useState<EnrollmentCodeSummary[] | null>(null)
-  const [savedCodesError, setSavedCodesError] = useState('')
-  const [codesReload, setCodesReload] = useState(0)
+  const [activationCodeError, setActivationCodeError] = useState<{ installationId: string; message: string } | null>(null)
   const [activatedList, setActivatedList] = useState<Page<ActivatedServer> | null>(null)
   const [activatedError, setActivatedError] = useState('')
   const [activatedPage, setActivatedPage] = useState(1)
@@ -176,17 +169,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
   }, [id, detail, membershipReload, view])
 
   useEffect(() => {
-    if (view !== 'servers' || !detail?.permissions.includes('servers.manage')) return
-    let active = true
-    serverEnrollmentCodes(id).then((codes) => {
-      if (active) { setSavedCodes(codes); setSavedCodesError('') }
-    }).catch((cause: unknown) => {
-      if (active) { setSavedCodes(null); setSavedCodesError(managementError(cause)) }
-    })
-    return () => { active = false }
-  }, [id, view, detail, codesReload])
-
-  useEffect(() => {
     if ((view !== 'servers' && view !== 'sync') || !detail?.permissions.includes('servers.manage')) return
     let active = true
     activatedServers(id, activatedPage).then((servers) => {
@@ -196,16 +178,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
     })
     return () => { active = false }
   }, [id, view, detail, activatedPage, activatedReload])
-
-  useEffect(() => {
-    if (!enrollmentCode) return
-    const remaining = new Date(enrollmentCode.expires_at).getTime() - Date.now()
-    const timer = window.setTimeout(() => {
-      setEnrollmentCode(null)
-      setCodesReload((value) => value + 1)
-    }, Math.max(0, Math.min(remaining, 2_147_483_647)))
-    return () => window.clearTimeout(timer)
-  }, [enrollmentCode])
 
   const invitationStatus = useMemo(() => {
     const map = { pending: 0, expired: 0, revoked: 0, accepted: 0 }
@@ -362,30 +334,9 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
     } finally { setLicensingBusy(false) }
   }
 
-  async function generateCode() {
-    if (!window.confirm('Generate a generic KernelBridge enrollment code for an unregistered integration? This reserves a license slot for up to 24 hours.')) return
-    setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null); setEnrollmentCode(null)
-    try {
-      setEnrollmentCode(await generateServerActivationCode(id))
-      setCodesReload((value) => value + 1)
-    } catch (cause) {
-      setLicensingError(cause instanceof ApiError && cause.status === 422 ? 'KernelBridge could not issue a code. Check the license status and available installation slots.' : `${managementError(cause)} A code may have been issued and reserved a slot; check saved codes before trying again.`)
-    } finally { setLicensingBusy(false) }
-  }
-
-  async function revealCode(codeId: string) {
-    setLicensingBusy(true); setLicensingError(''); setEnrollmentCode(null)
-    try {
-      setEnrollmentCode(await revealServerEnrollmentCode(id, codeId))
-    } catch (cause) {
-      setLicensingError(managementError(cause))
-      setCodesReload((value) => value + 1)
-    } finally { setLicensingBusy(false) }
-  }
-
   async function issueCode(item: ServerInstallation) {
     if (!window.confirm(`Issue or recover a MediSphere Platform activation code for ${item.name}? It expires in 24 hours and is bound to this registered installation.`)) return
-    setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
+    setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null); setActivationCodeError(null)
     try {
       const result = await issueInstallationActivationCode(id, item.id)
       setIssuedCode(result)
@@ -396,7 +347,10 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           : installation),
       }))
     } catch (cause) {
-      setLicensingError(managementError(cause))
+      const message = cause instanceof ApiError
+        ? [cause.message, cause.code ? `Code: ${cause.code}` : ''].filter(Boolean).join(' · ')
+        : managementError(cause)
+      setActivationCodeError({ installationId: item.id, message })
     } finally { setLicensingBusy(false) }
   }
 
@@ -561,7 +515,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
             <button className="button button-primary" disabled={licensingBusy} type="submit">{licensingBusy ? 'Linking...' : 'Link account'}</button>
           </form>}
           {view === 'servers' && <>
-          <p>MediSphere Server activation requires a registered installation and a Platform code issued below. The generic KernelBridge enrollment codes in this section are for unregistered integrations and are not accepted by the MediSphere activation screen.</p>
+          <p>Register each MediSphere Server at its facility, then issue or replace its Platform activation code from the server details.</p>
           <form className="management-form" onSubmit={registerInstallation}>
             <h5>Register a MediSphere Server</h5>
             <p>Create a Platform registration for the Server at a facility. After registration, issue its Platform activation code from the installation row below.</p>
@@ -578,23 +532,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
             {!facilityOptionsLoading && !facilityOptionsError && facilityOptions.length === 0 && <p>No facilities were returned for this organization. Check that the facility belongs to this organization.</p>}
             <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
           </form>
-          <button className="button button-primary" type="button" disabled={licensingBusy || !licenseCanIssue || enrollmentCode !== null} onClick={() => { void generateCode() }}>Generate Generic KernelBridge Code</button>
-          {!licenseCanIssue && <p>An approved, active license is required to generate a generic KernelBridge code.</p>}
-          {enrollmentCode && <div className="installation-activation-code" role="alert">
-            <strong>Generic KernelBridge enrollment code</strong>
-            <p>This code is not accepted by the MediSphere activation screen. It expires {new Date(enrollmentCode.expires_at).toLocaleString()}.</p>
-            <code className="mfa-secret">{enrollmentCode.activation_code}</code>
-            <button className="dashboard-action" type="button" onClick={() => setEnrollmentCode(null)}>Hide activation code</button>
-          </div>}
-          <h5>Saved generic KernelBridge enrollment codes</h5>
-          <p>These are not accepted by the MediSphere activation screen. Codes can be revealed until expiry; usage status is not synchronized.</p>
-          {savedCodesError && <p className="auth-error" role="alert">Could not load saved codes: {savedCodesError}</p>}
-          {!savedCodes && !savedCodesError && <Loading message="Loading saved codes..." />}
-          {savedCodes && (savedCodes.length === 0 ? <p>No saved unexpired codes.</p> :
-            <ul className="management-facilities">{savedCodes.map((code) => <li key={code.id}>
-              <div><strong>Generic KernelBridge code</strong><br /><span>Created {new Date(code.created_at).toLocaleString()} · Expires {new Date(code.expires_at).toLocaleString()}</span></div>
-              <button type="button" disabled={licensingBusy} onClick={() => { void revealCode(code.id) }}>Show code</button>
-            </li>)}</ul>)}
           </>}
           {(view === 'servers' || view === 'sync') && <>
           <h5>Activated servers</h5>
@@ -636,13 +573,6 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           {activatedList && <Pagination page={activatedList.current_page} last={activatedList.last_page} onChange={(page) => { setActivatedList(null); setActivatedPage(page) }} />}
           </>}
           {view === 'servers' && <>
-          {issuedCode && <div className="installation-activation-code" role="alert">
-            <strong>Copy this MediSphere Platform activation code to the server now</strong>
-            <p>This code is bound to this installation ID and expires {new Date(issuedCode.expires_at).toLocaleString()}. Keep it private and do not place it in logs.</p>
-            <p>Installation ID: <code>{issuedCode.installation_uuid}</code></p>
-            <code className="mfa-secret">{issuedCode.activation_code}</code>
-            <button className="dashboard-action" type="button" onClick={() => setIssuedCode(null)}>Hide activation code</button>
-          </div>}
           <h5>Previously registered installations</h5>
           {licensingOverview.installations.length === 0 ? <p>No MediFlow servers registered.</p> :
             <ul className="management-facilities">{licensingOverview.installations.map((item) => <li key={item.id}>
@@ -651,6 +581,14 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
                 {item.status !== 'revoked' && licenseCanIssue && <button type="button" disabled={licensingBusy} onClick={() => { void issueCode(item) }}>{item.status === 'activation_code_issued' ? 'Replace activation code' : 'Issue activation code'}</button>}
                 {item.status !== 'revoked' && <button type="button" disabled={licensingBusy} onClick={() => { void revokeInstallation(item) }}>Revoke installation</button>}
               </div>
+              {activationCodeError?.installationId === item.id && <p className="auth-error" role="alert">{activationCodeError.message}</p>}
+              {issuedCode?.installation_uuid === item.installation_uuid && <div className="installation-activation-code" role="alert">
+                <strong>Copy this MediSphere Platform activation code to the server now</strong>
+                <p>This code is bound to this installation ID and expires {new Date(issuedCode.expires_at).toLocaleString()}. Keep it private and do not place it in logs.</p>
+                <p>Installation ID: <code>{issuedCode.installation_uuid}</code></p>
+                <code className="mfa-secret">{issuedCode.activation_code}</code>
+                <button className="dashboard-action" type="button" onClick={() => setIssuedCode(null)}>Hide activation code</button>
+              </div>}
             </li>)}</ul>}
           </>}
         </>}

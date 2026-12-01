@@ -17,13 +17,29 @@ type LoginResponse = {
 
 export class ApiError extends Error {
   readonly status: number
+  readonly code: string | null
 
   constructor(
     message: string,
     status: number,
+    code: string | null = null,
   ) {
     super(message)
     this.status = status
+    this.code = code
+  }
+}
+
+function apiErrorDetails(payload: unknown): { message: string; code: string | null } {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    return { message: 'The request could not be completed.', code: null }
+  }
+
+  const details = payload as { message?: unknown; code?: unknown }
+
+  return {
+    message: typeof details.message === 'string' ? details.message : 'The request could not be completed.',
+    code: typeof details.code === 'string' ? details.code : null,
   }
 }
 
@@ -44,7 +60,9 @@ async function fetchApi(path: string, init: RequestInit = {}): Promise<Response>
     if (response.status === 403 && response.headers.get('X-License-Required') === '1') {
       window.dispatchEvent(new Event('medisphere:onboarding-required'))
     }
-    throw new ApiError('The request could not be completed.', response.status)
+    const payload: unknown = await response.clone().json().catch(() => null)
+    const details = apiErrorDetails(payload)
+    throw new ApiError(details.message, response.status, details.code)
   }
 
   return response

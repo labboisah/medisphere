@@ -87,8 +87,6 @@ export type OperationalSyncSummary = { status: 'disabled' | 'unlinked' } | {
 type Envelope<T> = { data: T }
 type LicensingOverview = { link: KernelBridgeLicenseLink | null; installations: ServerInstallation[] }
 type ActivationCode = { installation_uuid: string; activation_code: string; expires_at: string }
-export type EnrollmentCodeSummary = { id: string; created_at: string; expires_at: string }
-type EnrollmentCode = { id: string; activation_code: string; expires_at: string }
 
 const base = '/api/v1/organizations'
 const organizationPath = (id: string) => `${base}/${encodeURIComponent(id)}`
@@ -185,20 +183,8 @@ export async function registerServerInstallation(id: string, facilityId: string,
   return write(organizationPath(id) + '/installations', 'POST', { facility_id: facilityId, name })
 }
 
-export async function generateServerActivationCode(id: string): Promise<EnrollmentCode> {
-  return write(organizationPath(id) + '/server-enrollment-codes', 'POST', {})
-}
-
-export async function serverEnrollmentCodes(id: string): Promise<EnrollmentCodeSummary[]> {
-  return (await request<Envelope<EnrollmentCodeSummary[]>>(organizationPath(id) + '/server-enrollment-codes')).data
-}
-
 export function activatedServers(id: string, page: number): Promise<Page<ActivatedServer>> {
   return request(organizationPath(id) + `/activated-servers?page=${page}`)
-}
-
-export async function revealServerEnrollmentCode(id: string, codeId: string): Promise<EnrollmentCode> {
-  return write(organizationPath(id) + `/server-enrollment-codes/${encodeURIComponent(codeId)}/reveal`, 'POST', {})
 }
 
 export async function issueInstallationActivationCode(id: string, installationId: string): Promise<ActivationCode> {
