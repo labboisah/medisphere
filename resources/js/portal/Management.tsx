@@ -14,6 +14,7 @@ import {
   linkKernelBridgeAccount,
   managementError,
   memberships,
+  organization as getOrganization,
   operationalSyncSummary,
   registerServerInstallation,
   removeMembership,
@@ -48,7 +49,7 @@ export function Pagination({ page, last, onChange }: { page: number; last: numbe
   </div>
 }
 
-export function OrganizationManagement({ id, initialDetail, view, onNavigate }: { id: string; initialDetail: OrganizationDetail; view: 'overview' | 'facilities' | 'organization' | 'license' | 'servers' | 'sync' | 'invitations' | 'users'; onNavigate: (view: 'facilities' | 'organization' | 'sync') => void }) {
+export function OrganizationManagement({ id, initialDetail, view, onNavigate, onOrganizationDetailChange }: { id: string; initialDetail: OrganizationDetail; view: 'overview' | 'facilities' | 'organization' | 'license' | 'servers' | 'sync' | 'invitations' | 'users'; onNavigate: (view: 'facilities' | 'organization' | 'sync') => void; onOrganizationDetailChange: (detail: OrganizationDetail) => void }) {
   const [detail, setDetail] = useState<OrganizationDetail>(initialDetail)
   const [page, setPage] = useState(1)
   const [list, setList] = useState<Page<Facility> | null>(null)
@@ -215,6 +216,10 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   const licenseCanIssue = licensingOverview?.link?.status === 'approved'
     && ['active', 'trial', 'grace'].includes(licensingOverview.link.license_status ?? '')
   const facilityOptionsLoading = view === 'servers' && detail.facility_management_enabled && facilityOptionsLoadedFor !== id
+  const registeredServerCount = licensingOverview?.installations.filter((item) => item.status !== 'revoked').length ?? 0
+  const serverLimitReached = detail.server_limit !== null
+    && licensingOverview !== null
+    && registeredServerCount >= detail.server_limit
   const facilityLimitReached = !editing
     && detail.facility_limit !== null
     && list !== null
@@ -312,7 +317,10 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
     try {
       const link = await linkKernelBridgeAccount(id, activationCode)
+      const updatedDetail = await getOrganization(id)
       setLicensingOverview((current) => ({ link, installations: current?.installations ?? [] }))
+      setDetail(updatedDetail)
+      onOrganizationDetailChange(updatedDetail)
       setActivationCode('')
       setNotice('KernelBridge account linked. Review the current status and expiry before registering installations.')
     } catch (cause) {
@@ -333,7 +341,9 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
       setInstallationFacilityId('')
       setNotice('Server registered. Issue a Platform activation code from its installation row.')
     } catch (cause) {
-      setLicensingError(managementError(cause))
+      setLicensingError(cause instanceof ApiError && cause.status === 409
+        ? 'The licensed server limit has been reached.'
+        : managementError(cause))
     } finally { setLicensingBusy(false) }
   }
 
@@ -341,7 +351,10 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
     try {
       const link = await refreshKernelBridgeLink(id)
+      const updatedDetail = await getOrganization(id)
       setLicensingOverview((current) => ({ link, installations: current?.installations ?? [] }))
+      setDetail(updatedDetail)
+      onOrganizationDetailChange(updatedDetail)
       setNotice('Licensing status refreshed from KernelBridge.')
     } catch (cause) {
       setLicensingError(managementError(cause))
@@ -353,10 +366,13 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
     setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
     try {
       const link = await unlinkKernelBridgeAccount(id)
+      const updatedDetail = await getOrganization(id)
       setLicensingOverview((current) => ({
         link,
         installations: (current?.installations ?? []).map((item) => ({ ...item, status: 'revoked' })),
       }))
+      setDetail(updatedDetail)
+      onOrganizationDetailChange(updatedDetail)
       setNotice('KernelBridge account unlinked. All installations and outstanding activation codes were revoked.')
     } catch (cause) {
       setLicensingError(managementError(cause))
@@ -566,6 +582,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
           {detail.facility_management_enabled ? <form className="management-form" onSubmit={registerInstallation}>
             <h5>Register a MediSphere Server</h5>
             <p>Create a Platform registration for the Server at a facility. After registration, issue its Platform activation code from the installation row below.</p>
+            {detail.server_limit !== null && <p>{registeredServerCount} of {detail.server_limit} servers used.</p>}
             <label htmlFor="server-installation-name">Server name</label>
             <input id="server-installation-name" required maxLength={255} value={installationName} onChange={(event) => setInstallationName(event.target.value)} />
             <label htmlFor="server-installation-facility">Facility</label>
@@ -577,7 +594,8 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
             {facilityOptionsLoading && <p>Loading facilities...</p>}
             {facilityOptionsError && <p className="auth-error" role="alert">Could not load facilities: {facilityOptionsError}</p>}
             {!facilityOptionsLoading && !facilityOptionsError && facilityOptions.length === 0 && <p>No facilities were returned for this organization. Check that the facility belongs to this organization.</p>}
-            <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
+            {serverLimitReached && <p role="status">The licensed server limit has been reached. Revoke an unused registration before adding another.</p>}
+            <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0 || serverLimitReached} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
           </form> : <p role="status">Facility management is not enabled for this account, so Server registration cannot be assigned to a facility.</p>}
           <button className="button button-primary" type="button" disabled={licensingBusy || !licenseCanIssue || enrollmentCode !== null} onClick={() => { void generateCode() }}>Generate Generic KernelBridge Code</button>
           {!licenseCanIssue && <p>An approved, active license is required to generate a generic KernelBridge code.</p>}

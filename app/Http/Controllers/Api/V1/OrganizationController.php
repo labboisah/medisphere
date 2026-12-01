@@ -37,6 +37,7 @@ class OrganizationController
             'can_view_facilities' => $facilityManagementEnabled && ($facilityMember || in_array('facilities.view', $permissions, true) || in_array('facilities.manage', $permissions, true)),
             'facility_management_enabled' => $facilityManagementEnabled,
             'facility_limit' => $facilityManagementEnabled ? $facilityEntitlements->facilityLimit($organization) : null,
+            'server_limit' => $facilityManagementEnabled ? $facilityEntitlements->serverLimit($organization) : null,
             'permissions' => $permissions,
             'onboarding' => $onboarding ? $onboarding->only([
                 'legal_name', 'organization_type', 'ownership_type', 'owner_name',

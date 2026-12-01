@@ -16,6 +16,7 @@ export type OrganizationDetail = Organization & {
   can_view_facilities: boolean
   facility_management_enabled: boolean
   facility_limit: number | null
+  server_limit: number | null
   permissions: string[]
   onboarding: {
   legal_name: string; organization_type: string; ownership_type: string; owner_name: string

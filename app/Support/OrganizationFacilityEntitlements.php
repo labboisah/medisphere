@@ -8,14 +8,45 @@ final class OrganizationFacilityEntitlements
 {
     public function isEnabled(Organization $organization): bool
     {
-        $grant = $this->grant($organization, 'facility_management');
+        $link = $organization->kernelBridgeAccountLink;
+        if ($link === null || $link->status !== 'approved') {
+            return false;
+        }
 
-        return ($grant['enabled'] ?? false) === true;
+        $grant = $this->grant($organization, 'facility_management');
+        if ($grant !== null) {
+            return ($grant['enabled'] ?? false) === true;
+        }
+
+        return ($this->grant($organization, 'max_facilities')['enabled'] ?? false) === true;
     }
 
     public function facilityLimit(Organization $organization): ?int
     {
-        $grant = $this->grant($organization, 'max_facilities');
+        return $this->limit($this->grant($organization, 'max_facilities'));
+    }
+
+    public function serverLimit(Organization $organization): ?int
+    {
+        return $this->limit(
+            $this->grant($organization, 'max_servers')
+                ?? $this->grant($organization, 'max_server_installations'),
+        );
+    }
+
+    public function requireServerCapacity(Organization $organization): void
+    {
+        $limit = $this->serverLimit($organization);
+        if ($limit !== null && $organization->serverInstallations()->where('status', '!=', 'revoked')->count() >= $limit) {
+            abort(409, 'The licensed maximum number of servers has been reached.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $grant
+     */
+    private function limit(?array $grant): ?int
+    {
         if ($grant === null) {
             return null;
         }
@@ -54,9 +85,7 @@ final class OrganizationFacilityEntitlements
         }
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
+    /** @return array<string, mixed>|null */
     private function grant(Organization $organization, string $key): ?array
     {
         $entitlements = $organization->kernelBridgeAccountLink?->entitlements;

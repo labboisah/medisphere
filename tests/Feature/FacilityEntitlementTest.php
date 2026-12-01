@@ -46,9 +46,7 @@ class FacilityEntitlementTest extends TestCase
 
     public function test_facility_management_requires_enabled_account_entitlement(): void
     {
-        [$user, $organization] = $this->setupOrganization([
-            ['key' => 'max_facilities', 'enabled' => true, 'limit' => '3'],
-        ]);
+        [$user, $organization] = $this->setupOrganization([]);
         $facility = Facility::factory()->for($organization)->create();
         $this->actingAsMfa($user);
 
@@ -67,6 +65,20 @@ class FacilityEntitlementTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_max_facilities_entitlement_enables_facility_management(): void
+    {
+        [$user, $organization] = $this->setupOrganization([
+            ['key' => 'max_facilities', 'enabled' => true, 'limit' => '3'],
+        ]);
+        $this->actingAsMfa($user);
+
+        $this->getJson("/api/v1/organizations/{$organization->id}")
+            ->assertOk()
+            ->assertJsonPath('data.facility_management_enabled', true)
+            ->assertJsonPath('data.facility_limit', 3);
+        $this->getJson("/api/v1/organizations/{$organization->id}/facilities")->assertOk();
+    }
+
     public function test_enabled_entitlement_limits_new_facilities_but_allows_edits_and_server_registration(): void
     {
         [$user, $organization] = $this->setupOrganization([
@@ -80,7 +92,8 @@ class FacilityEntitlementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.facility_management_enabled', true)
             ->assertJsonPath('data.can_view_facilities', true)
-            ->assertJsonPath('data.facility_limit', 2);
+            ->assertJsonPath('data.facility_limit', 2)
+            ->assertJsonPath('data.server_limit', null);
 
         $created = $this->postJson("/api/v1/organizations/{$organization->id}/facilities", ['name' => 'Second facility'])
             ->assertCreated();
@@ -92,5 +105,27 @@ class FacilityEntitlementTest extends TestCase
             'facility_id' => $created->json('data.id'),
             'name' => 'Registered Server',
         ])->assertCreated();
+    }
+
+    public function test_max_servers_limit_is_returned_and_enforced_when_registering_installations(): void
+    {
+        [$user, $organization] = $this->setupOrganization([
+            ['key' => 'max_facilities', 'enabled' => true, 'limit' => '2'],
+            ['key' => 'max_servers', 'enabled' => true, 'limit' => '1'],
+        ]);
+        $facilities = Facility::factory()->count(2)->for($organization)->create();
+        $this->actingAsMfa($user);
+
+        $this->getJson("/api/v1/organizations/{$organization->id}")
+            ->assertOk()
+            ->assertJsonPath('data.server_limit', 1);
+        $this->postJson("/api/v1/organizations/{$organization->id}/installations", [
+            'facility_id' => $facilities[0]->id,
+            'name' => 'First Server',
+        ])->assertCreated();
+        $this->postJson("/api/v1/organizations/{$organization->id}/installations", [
+            'facility_id' => $facilities[1]->id,
+            'name' => 'Second Server',
+        ])->assertStatus(409);
     }
 }

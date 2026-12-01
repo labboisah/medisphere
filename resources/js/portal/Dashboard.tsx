@@ -162,7 +162,7 @@ export function Dashboard({ session, onSignOut, onPlatformWorkspace }: { session
             ? [...group.items, { id: 'platform-workspace', label: 'Platform workspace', icon: <Icon><path d="M3 21h18M5 21V5h14v16M9 9h2m2 0h2m-6 4h2m2 0h2" /></Icon>, onSelect: onPlatformWorkspace }]
             : group.items
           const items = groupItems.filter((item) => {
-            if (item.id === 'facilities') return currentAccess !== null && !currentAccess.can_manage && currentAccess.can_view_facilities
+            if (item.id === 'facilities') return currentAccess !== null && currentAccess.facility_management_enabled && currentAccess.can_view_facilities
             return !item.permission || currentAccess?.permissions.includes(item.permission)
           })
           const expanded = expandedGroup === group.id
@@ -231,7 +231,14 @@ export function Dashboard({ session, onSignOut, onPlatformWorkspace }: { session
             {view === 'reports' && selected && !currentAccess && !currentError && <Loading message="Loading organization details..." />}
             {selected && currentAccess && (view === 'reports'
               ? <OrganizationReports key={`${selected}:${currentAccess.permissions.includes('license.manage')}`} detail={currentAccess} />
-              : <OrganizationManagement key={selected} id={selected} initialDetail={currentAccess} view={view} onNavigate={setView} />)}
+              : <OrganizationManagement
+                key={selected}
+                id={selected}
+                initialDetail={currentAccess}
+                view={view}
+                onNavigate={setView}
+                onOrganizationDetailChange={(detail) => setAccess(detail)}
+              />)}
           </>}
         </>}
       </main>
