@@ -15,6 +15,7 @@ import {
   managementError,
   memberships,
   operationalSyncSummary,
+  registerServerInstallation,
   removeMembership,
   refreshKernelBridgeLink,
   revealServerEnrollmentCode,
@@ -71,6 +72,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   const [memberList, setMemberList] = useState<Page<Membership> | null>(null)
   const [facilityOptions, setFacilityOptions] = useState<Facility[]>([])
   const [facilityOptionsError, setFacilityOptionsError] = useState('')
+  const [facilityOptionsLoadedFor, setFacilityOptionsLoadedFor] = useState<string | null>(null)
   const [editingMembership, setEditingMembership] = useState<string | null>(null)
   const [memberRole, setMemberRole] = useState('')
   const [memberStatus, setMemberStatus] = useState<'active' | 'suspended'>('active')
@@ -79,6 +81,8 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   const [licensingError, setLicensingError] = useState('')
   const [licensingBusy, setLicensingBusy] = useState(false)
   const [activationCode, setActivationCode] = useState('')
+  const [installationName, setInstallationName] = useState('')
+  const [installationFacilityId, setInstallationFacilityId] = useState('')
   const [issuedCode, setIssuedCode] = useState<{ installation_uuid: string; activation_code: string; expires_at: string } | null>(null)
   const [enrollmentCode, setEnrollmentCode] = useState<{ id: string; activation_code: string; expires_at: string } | null>(null)
   const [savedCodes, setSavedCodes] = useState<EnrollmentCodeSummary[] | null>(null)
@@ -129,14 +133,28 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
     const showInvitationSummary = view === 'overview' && detail.permissions.includes('invitations.manage')
     const manageInvitations = view === 'invitations' && detail.permissions.includes('invitations.manage')
     const manageUsers = view === 'users' && detail.permissions.includes('users.manage')
-    if (!showInvitationSummary && !manageInvitations && !manageUsers) return
+    const manageServerInstallations = view === 'servers' && detail.permissions.includes('servers.manage')
+    if (!showInvitationSummary && !manageInvitations && !manageUsers && !manageServerInstallations) return
     let active = true
     if (showInvitationSummary || manageInvitations) invitations(id).then((value) => { if (active) { setInvitationList(value); setInvitationError('') } })
       .catch((cause: unknown) => { if (active) { setInvitationList(null); setInvitationError(managementError(cause)) } })
     if (manageUsers) memberships(id).then((value) => { if (active) { setMemberList(value); setMembershipError('') } })
       .catch((cause: unknown) => { if (active) { setMemberList(null); setMembershipError(managementError(cause)) } })
-    if (manageUsers) facilities(id, 1, 100).then((value) => { if (active) { setFacilityOptions(value.data); setFacilityOptionsError('') } })
-      .catch((cause: unknown) => { if (active) { setFacilityOptions([]); setFacilityOptionsError(managementError(cause)) } })
+    if (manageUsers || manageServerInstallations) {
+      facilities(id, 1, 100).then((value) => {
+        if (active) {
+          setFacilityOptions(value.data)
+          setFacilityOptionsError('')
+          setFacilityOptionsLoadedFor(id)
+        }
+      }).catch((cause: unknown) => {
+        if (active) {
+          setFacilityOptions([])
+          setFacilityOptionsError(managementError(cause))
+          setFacilityOptionsLoadedFor(id)
+        }
+      })
+    }
     if (manageInvitations || manageUsers) availableRoles(id).then((value) => { if (active) { setRoles(value); setRoleError('') } })
       .catch((cause: unknown) => { if (active) setRoleError(managementError(cause)) })
     return () => { active = false }
@@ -193,6 +211,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
   }, [invitationList])
   const licenseCanIssue = licensingOverview?.link?.status === 'approved'
     && ['active', 'trial', 'grace'].includes(licensingOverview.link.license_status ?? '')
+  const facilityOptionsLoading = view === 'servers' && facilityOptionsLoadedFor !== id
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -285,6 +304,23 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
       setLicensingOverview((current) => ({ link, installations: current?.installations ?? [] }))
       setActivationCode('')
       setNotice('KernelBridge account linked. Review the current status and expiry before registering installations.')
+    } catch (cause) {
+      setLicensingError(managementError(cause))
+    } finally { setLicensingBusy(false) }
+  }
+
+  async function registerInstallation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLicensingBusy(true); setLicensingError(''); setNotice(''); setIssuedCode(null)
+    try {
+      const installation = await registerServerInstallation(id, installationFacilityId, installationName.trim())
+      setLicensingOverview((current) => current && ({
+        ...current,
+        installations: [...current.installations, installation],
+      }))
+      setInstallationName('')
+      setInstallationFacilityId('')
+      setNotice('Server registered. Issue a Platform activation code from its installation row.')
     } catch (cause) {
       setLicensingError(managementError(cause))
     } finally { setLicensingBusy(false) }
@@ -516,6 +552,21 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate }: 
           </form>}
           {view === 'servers' && <>
           <p>MediSphere Server activation requires a registered installation and a Platform code issued below. The generic KernelBridge enrollment codes in this section are for unregistered integrations and are not accepted by the MediSphere activation screen.</p>
+          <form className="management-form" onSubmit={registerInstallation}>
+            <h5>Register a MediSphere Server</h5>
+            <p>Create a Platform registration for the Server at a facility. After registration, issue its Platform activation code from the installation row below.</p>
+            <label htmlFor="server-installation-name">Server name</label>
+            <input id="server-installation-name" required maxLength={255} value={installationName} onChange={(event) => setInstallationName(event.target.value)} />
+            <label htmlFor="server-installation-facility">Facility</label>
+            <select id="server-installation-facility" required value={installationFacilityId} onChange={(event) => setInstallationFacilityId(event.target.value)} disabled={facilityOptionsLoading || facilityOptions.length === 0}>
+              <option value="">Select a facility</option>
+              {facilityOptions.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}
+            </select>
+            {facilityOptionsLoading && <p>Loading facilities...</p>}
+            {facilityOptionsError && <p className="auth-error" role="alert">Could not load facilities: {facilityOptionsError}</p>}
+            {!facilityOptionsLoading && !facilityOptionsError && facilityOptions.length === 0 && <p>Create a facility before registering a Server.</p>}
+            <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
+          </form>
           <button className="button button-primary" type="button" disabled={licensingBusy || !licenseCanIssue || enrollmentCode !== null} onClick={() => { void generateCode() }}>Generate Generic KernelBridge Code</button>
           {!licenseCanIssue && <p>An approved, active license is required to generate a generic KernelBridge code.</p>}
           {enrollmentCode && <div className="installation-activation-code" role="alert">
