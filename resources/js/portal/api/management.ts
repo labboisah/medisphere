@@ -69,6 +69,15 @@ export type KernelBridgeLicenseLink = {
   plan_name?: string | null
   entitlement_revision?: number | null
   entitlements?: { key: string; name?: string; enabled: boolean; limit?: string | number | null }[]
+  entitlement_framework?: {
+    schema_version: number
+    source: string
+    catalog_revision: number
+    source_revision: number
+    grants: Record<string,
+      | { type: 'capability'; enabled: boolean }
+      | { type: 'limit'; state: 'finite' | 'unlimited'; value?: number; unit: string; scope: string; period?: string }>
+  } | null
   starts_at?: string | null
   ends_at?: string | null
   expires_at?: string | null

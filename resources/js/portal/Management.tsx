@@ -519,6 +519,24 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
               ? <ul>{licensingOverview.link.entitlements.map((grant) => <li key={grant.key}><code>{grant.key}</code><span>{grant.enabled ? 'Enabled' : 'Disabled'}{grant.limit !== undefined && grant.limit !== null ? ` · Limit ${grant.limit}` : ''}</span></li>)}</ul>
               : <p>No entitlements were returned.</p>}
           </div>}
+          {view === 'license' && licensingOverview.link?.status === 'approved' && <div className="licensing-entitlements">
+            <h5>Stable plan grants</h5>
+            {licensingOverview.link.entitlement_framework
+              ? <>
+                <p>Catalog revision {licensingOverview.link.entitlement_framework.catalog_revision} · Plan mapping revision {licensingOverview.link.entitlement_framework.source_revision}</p>
+                {Object.entries(licensingOverview.link.entitlement_framework.grants).length
+                  ? <ul>{Object.entries(licensingOverview.link.entitlement_framework.grants).map(([key, grant]) => <li key={key}>
+                    <code>{key}</code>
+                    <span>{grant.type === 'capability'
+                      ? (grant.enabled ? 'Enabled' : 'Disabled')
+                      : grant.state === 'unlimited'
+                        ? `Unlimited · ${grant.unit} · ${grant.scope}`
+                        : `Limit ${grant.value ?? 'invalid'} ${grant.unit} · ${grant.scope}`}</span>
+                  </li>)}</ul>
+                  : <p>The published mapping contains no grants.</p>}
+              </>
+              : <p>No stable plan mapping was returned. Confirm this product is Hybrid and the linked subscription plan has a published mapping, then refresh from KernelBridge.</p>}
+          </div>}
           {view === 'license' && <div className="management-actions licensing-buttons">
             {licensingOverview.link?.status === 'approved' && <button type="button" disabled={licensingBusy} onClick={() => { void refreshLicense() }}>{licensingBusy ? 'Please wait...' : 'Refresh from KernelBridge'}</button>}
             {licensingOverview.link?.status === 'approved' && <button type="button" disabled={licensingBusy} onClick={() => { void unlinkLicense() }}>Unlink and revoke all installations</button>}
