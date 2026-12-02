@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable(['name', 'legal_identity_reference', 'status'])]
 class Organization extends Model
@@ -52,5 +53,12 @@ class Organization extends Model
     public function serverInstallations(): HasMany
     {
         return $this->hasMany(ServerInstallation::class);
+    }
+
+    /** @return BelongsToMany<BusinessDomain, $this> */
+    public function businessDomains(): BelongsToMany
+    {
+        return $this->belongsToMany(BusinessDomain::class, 'organization_business_domains')
+            ->withTimestamps();
     }
 }

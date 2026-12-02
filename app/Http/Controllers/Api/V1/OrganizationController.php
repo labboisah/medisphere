@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Organization;
+use App\Support\OrganizationFacilityEntitlements;
 use App\Support\OrganizationOnboardingStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,18 +22,22 @@ class OrganizationController
         return response()->json($organizations);
     }
 
-    public function show(Request $request, Organization $organization): JsonResponse
+    public function show(Request $request, Organization $organization, OrganizationFacilityEntitlements $facilityEntitlements): JsonResponse
     {
         OrganizationAccess::requireMember($request->user(), $organization);
         $canManage = OrganizationAccess::isAdministrator($request->user(), $organization);
         $permissions = OrganizationAccess::permissions($request->user(), $organization);
         $onboarding = in_array('organization.view', $permissions, true) ? $organization->onboarding : null;
+        $facilityManagementEnabled = $facilityEntitlements->isEnabled($organization);
         $facilityMember = $request->user()->memberships()->where('organization_id', $organization->id)
             ->where('status', 'active')->where('role', 'facility_admin')->whereNotNull('facility_id')->exists();
 
         return response()->json(['data' => $organization->only(['id', 'name', 'status']) + [
             'can_manage' => $canManage,
-            'can_view_facilities' => $facilityMember || in_array('facilities.view', $permissions, true) || in_array('facilities.manage', $permissions, true),
+            'can_view_facilities' => $facilityManagementEnabled && ($facilityMember || in_array('facilities.view', $permissions, true) || in_array('facilities.manage', $permissions, true)),
+            'facility_management_enabled' => $facilityManagementEnabled,
+            'facility_limit' => $facilityManagementEnabled ? $facilityEntitlements->facilityLimit($organization) : null,
+            'server_limit' => $facilityManagementEnabled ? $facilityEntitlements->serverLimit($organization) : null,
             'permissions' => $permissions,
             'onboarding' => $onboarding ? $onboarding->only([
                 'legal_name', 'organization_type', 'ownership_type', 'owner_name',

@@ -5,6 +5,7 @@ return [
     'monitoring_enabled' => (bool) env('OPERATIONAL_SYNC_MONITORING_ENABLED', false),
     'enrollment_enabled' => (bool) env('OPERATIONAL_SYNC_ENROLLMENT_ENABLED', false),
     'ingestion_enabled' => (bool) env('OPERATIONAL_SYNC_INGESTION_ENABLED', false),
+    'business_ingestion_enabled' => (bool) env('OPERATIONAL_SYNC_BUSINESS_INGESTION_ENABLED', false),
     'production_machine_api_enabled' => filter_var(
         env('OPERATIONAL_SYNC_PRODUCTION_MACHINE_API_ENABLED', false),
         FILTER_VALIDATE_BOOLEAN,

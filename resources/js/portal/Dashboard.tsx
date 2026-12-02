@@ -3,11 +3,13 @@ import { managementError, organization, organizations, type Organization, type O
 import type { CurrentSession } from './api/session'
 import { OrganizationManagement } from './Management'
 import { OrganizationReports } from './OrganizationReports'
+import { BusinessDomains } from './BusinessDomains'
+import { BusinessInsights } from './BusinessInsights'
 import { SecuritySettings } from './SecuritySettings'
 import { Loading } from './Loading'
 import './Dashboard.css'
 
-type View = 'overview' | 'reports' | 'facilities' | 'organization' | 'license' | 'servers' | 'sync' | 'invitations' | 'users' | 'security'
+type View = 'overview' | 'reports' | 'business-insights' | 'business-domains' | 'facilities' | 'organization' | 'license' | 'servers' | 'sync' | 'invitations' | 'users' | 'security'
 type NavigationGroupId = 'accounts' | 'reports' | 'administration' | 'monitoring' | 'subscription' | 'networks' | 'support' | 'updates'
 type NavigationItem = { id: string; label: string; icon: ReactNode; view?: View; permission?: string; onSelect?: () => void }
 
@@ -33,6 +35,7 @@ const navigationGroups: { id: NavigationGroupId; label: string; icon: ReactNode;
     icon: <Icon><path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-3M20 16V5" /></Icon>,
     items: [
       { id: 'reports', label: 'Organization reports', view: 'reports', icon: <Icon><path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-3" /></Icon> },
+      { id: 'business-insights', label: 'Business insights', view: 'business-insights', permission: 'business_data.view', icon: <Icon><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6m4 6V3" /></Icon> },
     ],
   },
   {
@@ -42,6 +45,7 @@ const navigationGroups: { id: NavigationGroupId; label: string; icon: ReactNode;
     items: [
       { id: 'organization', label: 'Organization', view: 'organization', icon: <Icon><path d="M3 21h18M5 21V5h14v16M9 9h2m2 0h2m-6 4h2m2 0h2M10 21v-4h4v4" /></Icon> },
       { id: 'facilities', label: 'Facilities', view: 'facilities', icon: <Icon><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M10 10h4m-2-2v4" /></Icon> },
+      { id: 'business-domains', label: 'Business domains', view: 'business-domains', permission: 'business_domains.manage', icon: <Icon><path d="M4 5h16v14H4zM8 9h8m-8 4h8m-8 3h4" /></Icon> },
     ],
   },
   {
@@ -162,7 +166,7 @@ export function Dashboard({ session, onSignOut, onPlatformWorkspace }: { session
             ? [...group.items, { id: 'platform-workspace', label: 'Platform workspace', icon: <Icon><path d="M3 21h18M5 21V5h14v16M9 9h2m2 0h2m-6 4h2m2 0h2" /></Icon>, onSelect: onPlatformWorkspace }]
             : group.items
           const items = groupItems.filter((item) => {
-            if (item.id === 'facilities') return currentAccess !== null && currentAccess.can_view_facilities
+            if (item.id === 'facilities') return currentAccess !== null && currentAccess.facility_management_enabled && currentAccess.can_view_facilities
             return !item.permission || currentAccess?.permissions.includes(item.permission)
           })
           const expanded = expandedGroup === group.id
@@ -228,9 +232,13 @@ export function Dashboard({ session, onSignOut, onPlatformWorkspace }: { session
           {!list && !error && <Loading message="Loading organizations..." />}
           {list && list.length === 0 && <div className="dashboard-panel"><h2>No organizations assigned</h2><p>Contact your organization administrator for access.</p></div>}
           {list && list.length > 0 && <>
-            {view === 'reports' && selected && !currentAccess && !currentError && <Loading message="Loading organization details..." />}
+            {['reports', 'business-insights', 'business-domains'].includes(view) && selected && !currentAccess && !currentError && <Loading message="Loading organization details..." />}
             {selected && currentAccess && (view === 'reports'
               ? <OrganizationReports key={`${selected}:${currentAccess.permissions.includes('license.manage')}`} detail={currentAccess} />
+              : view === 'business-domains'
+                ? <BusinessDomains key={selected} detail={currentAccess} />
+                : view === 'business-insights'
+                  ? <BusinessInsights key={selected} organizationId={selected} detail={currentAccess} />
               : <OrganizationManagement
                 key={selected}
                 id={selected}

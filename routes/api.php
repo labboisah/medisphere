@@ -12,5 +12,6 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['operational-sync.machine-api', 'throttle:30,1'])->group(function (): void {
         Route::post('/operational-sync/enroll', [OperationalSyncMachineController::class, 'enroll']);
         Route::post('/operational-sync/events', [OperationalSyncMachineController::class, 'ingest']);
+        Route::post('/operational-sync/business-events', [OperationalSyncMachineController::class, 'ingestBusiness']);
     });
 });

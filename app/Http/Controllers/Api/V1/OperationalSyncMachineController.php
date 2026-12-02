@@ -50,6 +50,28 @@ final class OperationalSyncMachineController
         return response()->json($result)->header('Cache-Control', 'no-store, private');
     }
 
+    public function ingestBusiness(Request $request, OperationalSyncAuthenticator $authenticator): JsonResponse
+    {
+        $this->assertRequest($request, 'business_ingestion_enabled');
+        $input = $request->json()->all();
+        if (array_keys($input) !== ['event'] || ! is_array($input['event'])) {
+            return $this->error('invalid_request', 422);
+        }
+        try {
+            $result = $authenticator->acceptBusinessAuthoritatively((string) $request->bearerToken(), $input['event']);
+        } catch (ValidationException $exception) {
+            return $this->error(isset($exception->errors()['credential']) ? 'credential_inactive' : 'event_rejected', 422);
+        } catch (KernelBridgeLicensingException $exception) {
+            if (in_array($exception->httpStatus, [403, 404], true)) {
+                return $this->error('credential_inactive', 403);
+            }
+
+            return $this->error('licensing_unavailable', 503);
+        }
+
+        return response()->json($result)->header('Cache-Control', 'no-store, private');
+    }
+
     private function assertRequest(Request $request, string $flag): void
     {
         abort_unless(config('operational_sync.'.$flag), 404);
@@ -61,7 +83,7 @@ final class OperationalSyncMachineController
             && filter_var(trim($request->getHost(), '[]'), FILTER_VALIDATE_IP) !== false;
         abort_unless($request->secure() || $allowHttp, 403, 'HTTPS is required unless IP-based HTTP is explicitly enabled for local testing.');
         abort_unless($request->isJson(), 415);
-        abort_if(strlen($request->getContent()) > 8192, 413);
+        abort_if(strlen($request->getContent()) > ($flag === 'business_ingestion_enabled' ? 262144 : 8192), 413);
     }
 
     private function error(string $code, int $status): JsonResponse

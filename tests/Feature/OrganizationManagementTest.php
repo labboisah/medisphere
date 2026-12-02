@@ -24,6 +24,9 @@ class OrganizationManagementTest extends TestCase
             'product_code' => 'MEDISPHERE',
             'status' => 'approved',
             'license_status' => 'active',
+            'entitlements' => [
+                ['key' => 'max_facilities', 'enabled' => true, 'limit' => 'unlimited'],
+            ],
             'verified_at' => now(),
         ]);
         Membership::factory()->create([

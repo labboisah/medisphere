@@ -60,7 +60,11 @@ class KernelBridgeLicensingTest extends TestCase
                     'subscription_status' => 'active',
                     'plan' => ['name' => 'Professional'],
                     'entitlement_revision' => 8,
-                    'entitlements' => [['key' => 'clinical.records', 'enabled' => true]],
+                    'entitlements' => [
+                        ['key' => 'clinical.records', 'enabled' => true],
+                        ['key' => 'max_facilities', 'enabled' => true, 'limit' => 'unlimited'],
+                        ['key' => 'max_servers', 'enabled' => true, 'limit' => 'unlimited'],
+                    ],
                     'expires_at' => $expiresAt,
                 ]]);
             }

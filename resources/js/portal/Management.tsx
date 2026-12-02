@@ -129,6 +129,7 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
     const manageUsers = view === 'users' && detail.permissions.includes('users.manage')
     const manageServerInstallations = view === 'servers'
       && detail.permissions.includes('servers.manage')
+      && detail.facility_management_enabled
     if (!showInvitationSummary && !manageInvitations && !manageUsers && !manageServerInstallations) return
     let active = true
     if (showInvitationSummary || manageInvitations) invitations(id).then((value) => { if (active) { setInvitationList(value); setInvitationError('') } })
@@ -185,7 +186,15 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
   }, [invitationList])
   const licenseCanIssue = licensingOverview?.link?.status === 'approved'
     && ['active', 'trial', 'grace'].includes(licensingOverview.link.license_status ?? '')
-  const facilityOptionsLoading = view === 'servers' && facilityOptionsLoadedFor !== id
+  const facilityOptionsLoading = view === 'servers' && detail.facility_management_enabled && facilityOptionsLoadedFor !== id
+  const registeredServerCount = licensingOverview?.installations.filter((item) => item.status !== 'revoked').length ?? 0
+  const serverLimitReached = detail.server_limit !== null
+    && licensingOverview !== null
+    && registeredServerCount >= detail.server_limit
+  const facilityLimitReached = !editing
+    && detail.facility_limit !== null
+    && list !== null
+    && list.total >= detail.facility_limit
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -194,7 +203,11 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
       await saveFacility(id, editing, { name: facilityName, locale: locale || null, time_zone: zone || null })
       setNotice(editing ? 'Facility updated.' : 'Facility created.')
       setFacilityName(''); setLocale(''); setZone(''); setEditing(null); setPage(1); setReload((value) => value + 1); setMembershipReload((value) => value + 1)
-    } catch (cause) { setError(managementError(cause)) } finally { setBusy(false) }
+    } catch (cause) {
+      setError(cause instanceof ApiError && cause.status === 409
+        ? 'The licensed facility limit has been reached.'
+        : managementError(cause))
+    } finally { setBusy(false) }
   }
 
   async function invite(event: FormEvent<HTMLFormElement>) {
@@ -298,7 +311,11 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
       setInstallationName('')
       setInstallationFacilityId('')
       setNotice('Server registered. Issue a Platform activation code from its installation row.')
-    } catch (cause) { setLicensingError(managementError(cause)) } finally { setLicensingBusy(false) }
+    } catch (cause) {
+      setLicensingError(cause instanceof ApiError && cause.status === 409
+        ? 'The licensed server limit has been reached.'
+        : managementError(cause))
+    } finally { setLicensingBusy(false) }
   }
 
   async function refreshLicense() {
@@ -515,9 +532,10 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           </form>}
           {view === 'servers' && <>
           <p>Register each MediSphere Server at its facility, then issue or replace its Platform activation code from the server details.</p>
-          <form className="management-form" onSubmit={registerInstallation}>
+          {detail.facility_management_enabled ? <form className="management-form" onSubmit={registerInstallation}>
             <h5>Register a MediSphere Server</h5>
             <p>Create a Platform registration for the Server at a facility. After registration, issue its Platform activation code from the installation row below.</p>
+            {detail.server_limit !== null && <p>{registeredServerCount} of {detail.server_limit} servers used.</p>}
             <label htmlFor="server-installation-name">Server name</label>
             <input id="server-installation-name" required maxLength={255} value={installationName} onChange={(event) => setInstallationName(event.target.value)} />
             <label htmlFor="server-installation-facility">Facility</label>
@@ -528,8 +546,9 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
             {facilityOptionsLoading && <p>Loading facilities...</p>}
             {facilityOptionsError && <p className="auth-error" role="alert">Could not load facilities: {facilityOptionsError}</p>}
             {!facilityOptionsLoading && !facilityOptionsError && facilityOptions.length === 0 && <p>No facilities were returned for this organization. Check that the facility belongs to this organization.</p>}
-            <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
-          </form>
+            {serverLimitReached && <p role="status">The licensed server limit has been reached. Revoke an unused registration before adding another.</p>}
+            <button className="button button-primary" disabled={licensingBusy || facilityOptionsLoading || facilityOptions.length === 0 || serverLimitReached} type="submit">{licensingBusy ? 'Registering...' : 'Register Server'}</button>
+          </form> : <p role="status">Facility management is not enabled for this account, so Server registration cannot be assigned to a facility.</p>}
           </>}
           {(view === 'servers' || view === 'sync') && <>
           <h5>Activated servers</h5>
@@ -625,10 +644,13 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
         </form>}
       </div>}
       {view === 'facilities' && <section className="dashboard-panel"><h3>Facilities</h3>
-      {!detail.can_view_facilities
+      {!detail.facility_management_enabled
+        ? <p role="alert">Facility management is not included in this account entitlement.</p>
+        : !detail.can_view_facilities
           ? <p role="alert">You do not have permission to view facilities in this organization.</p>
           : <>
       <p>{detail.permissions.includes('facilities.manage') ? 'View and manage facilities in this organization.' : 'You can view facilities assigned to you.'}</p>
+      {list && detail.facility_limit !== null && <p>{list.total} of {detail.facility_limit} facilities used.</p>}
       {facilitiesError && <div><p className="auth-error" role="alert">{facilitiesError}</p><button className="dashboard-action" type="button" onClick={() => { setFacilitiesError(''); setReload((value) => value + 1) }}>Try loading facilities again</button></div>}
       {!list ? !facilitiesError && <Loading message="Loading facilities..." /> : <>
         {list.data.length === 0 ? <p>No facilities are available.</p> :
@@ -638,15 +660,16 @@ export function OrganizationManagement({ id, initialDetail, view, onNavigate, on
           </li>)}</ul>}
         <Pagination page={list.current_page} last={list.last_page} onChange={(next) => { setList(null); setPage(next) }} />
       </>}
-      {detail.permissions.includes('facilities.manage') && <form className="management-form" onSubmit={save}>
+      {detail.facility_management_enabled && detail.permissions.includes('facilities.manage') && <form className="management-form" onSubmit={save}>
         <h4>{editing ? 'Edit facility' : 'Add facility'}</h4>
+        {!editing && facilityLimitReached && <p role="alert">The licensed facility limit has been reached.</p>}
         <label htmlFor="facility-name">Facility name</label>
         <input id="facility-name" required maxLength={255} value={facilityName} onChange={(event) => setFacilityName(event.target.value)} />
         <label htmlFor="facility-locale">Locale (optional)</label>
         <input id="facility-locale" maxLength={35} placeholder="en" value={locale} onChange={(event) => setLocale(event.target.value)} />
         <label htmlFor="facility-zone">Time zone (optional)</label>
         <input id="facility-zone" maxLength={64} placeholder="Africa/Lagos" value={zone} onChange={(event) => setZone(event.target.value)} />
-        <div className="management-actions"><button className="button button-primary" disabled={busy} type="submit">{editing ? 'Save facility' : 'Add facility'}</button>
+        <div className="management-actions"><button className="button button-primary" disabled={busy || facilityLimitReached} type="submit">{editing ? 'Save facility' : 'Add facility'}</button>
           {editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); setFacilityName(''); setLocale(''); setZone('') }}>Cancel edit</button>}</div>
       </form>}
       </>}

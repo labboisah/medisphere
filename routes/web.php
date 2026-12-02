@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\Api\V1\CurrentSessionController;
 use App\Http\Controllers\Api\V1\FacilityController;
+use App\Http\Controllers\Api\V1\BusinessInsightsController;
 use App\Http\Controllers\Api\V1\OperationalSyncManagementController;
 use App\Http\Controllers\Api\V1\OrganizationAccess;
 use App\Http\Controllers\Api\V1\OrganizationAuthorizationController;
+use App\Http\Controllers\Api\V1\OrganizationBusinessDomainController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\OrganizationInvitationController;
 use App\Http\Controllers\Api\V1\OrganizationLicensingController;
@@ -75,6 +77,9 @@ Route::prefix('api/v1')->group(function (): void {
                     Route::get('/organizations/{organization}/licensing', [OrganizationLicensingController::class, 'show'])->name('management.licensing.show');
                     Route::get('/organizations', [OrganizationController::class, 'index'])->name('management.organizations.index');
                     Route::get('/organizations/{organization}', [OrganizationController::class, 'show'])->name('management.organizations.show');
+                    Route::get('/organizations/{organization}/business-domains', [OrganizationBusinessDomainController::class, 'index'])->name('management.business-domains.index');
+                    Route::patch('/organizations/{organization}/business-domains', [OrganizationBusinessDomainController::class, 'update'])->name('management.business-domains.update');
+                    Route::get('/organizations/{organization}/business-insights', BusinessInsightsController::class)->name('management.business-insights');
                     Route::get('/organizations/{organization}/roles', [OrganizationRoleController::class, 'available'])->name('management.roles.available');
                     Route::patch('/organizations/{organization}', [OrganizationController::class, 'update'])->name('management.organizations.update');
                     Route::post('/organizations/{organization}/invitations', [SyntheticInvitationController::class, 'store'])->middleware('throttle:10,1')->name('management.invitations.create');

@@ -11,6 +11,7 @@ final class OperationalSyncAuthenticator
 {
     public function __construct(
         private readonly OperationalSyncIngestor $ingestor,
+        private readonly BusinessSyncIngestor $businessIngestor,
         private readonly OrganizationLicenseAccess $licenseAccess,
         private readonly KernelBridgeAccountLinkManager $links,
         private readonly OperationalSyncEnrollment $enrollment,
@@ -39,6 +40,30 @@ final class OperationalSyncAuthenticator
         }
 
         return $this->accept($credential, $event);
+    }
+
+    /** @param array<string, mixed> $event
+     *  @return array{event_id: string, status: string}
+     */
+    public function acceptBusinessAuthoritatively(string $credential, array $event): array
+    {
+        if (! preg_match('/\A[A-Za-z0-9_-]{43}\z/', $credential)) {
+            $this->reject();
+        }
+        $installation = OperationalSyncInstallation::query()->where('credential_hash', hash('sha256', $credential))->first();
+        $link = $installation ? KernelBridgeAccountLink::query()
+            ->where('organization_id', $installation->organization_id)
+            ->where('link_uuid', $installation->link_uuid)->first() : null;
+        if (! $installation || $installation->status !== 'active' || ! $link) {
+            $this->reject();
+        }
+        $link = $this->links->refresh($link);
+        if (! $this->licenseAccess->permits($link)
+            || ! $this->enrollment->installationIsActive($link, $installation->installation_uuid)) {
+            $this->reject();
+        }
+
+        return $this->businessIngestor->accept($installation, $event);
     }
 
     /**

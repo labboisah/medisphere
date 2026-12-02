@@ -13,7 +13,7 @@ class OrganizationAccess
     public const PERMISSIONS = [
         'organization.view', 'invitations.manage', 'users.manage',
         'license.manage', 'servers.manage', 'facilities.view', 'facilities.manage',
-        'synthetic.exchange.manage',
+        'synthetic.exchange.manage', 'business_domains.manage', 'business_data.view',
     ];
 
     private static function memberships(User $user, Organization $organization): Builder

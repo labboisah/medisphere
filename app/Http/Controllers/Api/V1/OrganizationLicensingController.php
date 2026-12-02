@@ -8,10 +8,12 @@ use App\Models\ServerInstallation;
 use App\Support\KernelBridgeAccountLinkManager;
 use App\Support\KernelBridgeLicensingException;
 use App\Support\KernelBridgeLicensingClient;
+use App\Support\OrganizationFacilityEntitlements;
 use App\Support\ServerActivationCode;
 use App\Support\OperationalSyncHealth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrganizationLicensingController
@@ -193,21 +195,29 @@ class OrganizationLicensingController
     public function registerInstallation(
         Request $request,
         Organization $organization,
+        OrganizationFacilityEntitlements $facilityEntitlements,
     ): JsonResponse
     {
         OrganizationAccess::requirePermission($request->user(), $organization, 'servers.manage');
+        $facilityEntitlements->requireEnabled($organization);
         $data = $request->validate([
             'facility_id' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:255'],
         ]);
-        $facility = $organization->facilities()->findOrFail($data['facility_id']);
-        $installation = $organization->serverInstallations()->create([
-            'facility_id' => $facility->id,
-            'installation_uuid' => (string) Str::uuid(),
-            'name' => trim($data['name']),
-            'status' => 'registered',
-            'registered_by' => $request->user()->id,
-        ]);
+        $installation = DB::transaction(function () use ($organization, $facilityEntitlements, $data, $request): ServerInstallation {
+            $lockedOrganization = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $facilityEntitlements->requireEnabled($lockedOrganization);
+            $facilityEntitlements->requireServerCapacity($lockedOrganization);
+            $facility = $lockedOrganization->facilities()->findOrFail($data['facility_id']);
+
+            return $lockedOrganization->serverInstallations()->create([
+                'facility_id' => $facility->id,
+                'installation_uuid' => (string) Str::uuid(),
+                'name' => trim($data['name']),
+                'status' => 'registered',
+                'registered_by' => $request->user()->id,
+            ]);
+        });
 
         return response()->json(['data' => $this->serializeInstallation($installation->load('facility:id,name'))], 201);
     }

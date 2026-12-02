@@ -11,9 +11,40 @@ export function managementError(error: unknown): string {
 }
 
 export type Organization = { id: string; name: string; status: string }
+export type BusinessDomain = { id: number; slug: string; name: string }
+export type BusinessDomainOptions = { available: BusinessDomain[]; selected: BusinessDomain[] }
+export type PharmacyFacilitySummary = {
+  facility_id: string
+  facility_name: string
+  currency: string | null
+  billed_revenue: string
+  other_revenue: string
+  collections: string
+  expenses_recorded: string
+  expenses_paid: string
+  stock_purchases: string
+  stock_purchase_payments: string
+  cost_of_goods_sold: string
+  gross_profit: string
+  operating_profit: string
+  cash_flow: string
+  currency_unavailable: boolean
+}
+export type PharmacyBusinessInsights = {
+  from: string
+  to: string
+  facilities: PharmacyFacilitySummary[]
+  expiry_counts: Record<string, { facility_id: string; expired: number; expiring_30_days: number; expiring_31_to_60_days: number }>
+  expiry_alerts: { facility_name: string; medicine_name: string; batch_number: string; quantity_remaining: number; expiry_date: string }[]
+  expenses: { facility_name: string; business_date: string; currency: string; amount: string; category: string | null; department: string | null; status: string | null }[]
+  expenses_truncated: boolean
+}
 export type OrganizationDetail = Organization & {
   can_manage: boolean
   can_view_facilities: boolean
+  facility_management_enabled: boolean
+  facility_limit: number | null
+  server_limit: number | null
   permissions: string[]
   onboarding: {
   legal_name: string; organization_type: string; ownership_type: string; owner_name: string
@@ -102,6 +133,18 @@ export function organizations(page: number, perPage = 100): Promise<Page<Organiz
 
 export async function organization(id: string): Promise<OrganizationDetail> {
   return (await request<Envelope<OrganizationDetail>>(organizationPath(id))).data
+}
+
+export async function businessDomains(id: string): Promise<BusinessDomainOptions> {
+  return (await request<Envelope<BusinessDomainOptions>>(`${organizationPath(id)}/business-domains`)).data
+}
+
+export async function pharmacyBusinessInsights(id: string, from: string, to: string): Promise<PharmacyBusinessInsights> {
+  return (await request<Envelope<PharmacyBusinessInsights>>(`${organizationPath(id)}/business-insights?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: 'no-store' })).data
+}
+
+export async function updateBusinessDomains(id: string, domainIds: number[]): Promise<BusinessDomainOptions> {
+  return write(`${organizationPath(id)}/business-domains`, 'PATCH', { domain_ids: domainIds })
 }
 
 export function facilities(id: string, page: number, perPage = 25): Promise<Page<Facility>> {
