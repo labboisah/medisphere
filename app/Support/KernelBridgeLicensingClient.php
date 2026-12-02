@@ -46,6 +46,65 @@ class KernelBridgeLicensingClient
         return $data;
     }
 
+    /**
+     * @return array{product_code: string, catalog_revision: int, catalog_digest: string, published_at: string|null, catalog: array<string, mixed>}
+     */
+    public function entitlementCatalog(): array
+    {
+        $data = $this->request('GET', '/platform/entitlement-catalog');
+        $catalog = $data['catalog'] ?? null;
+        $productCode = strtoupper((string) config('kernelbridge.product_code'));
+        if (strtoupper((string) ($data['product_code'] ?? '')) !== $productCode
+            || ! is_int($data['catalog_revision'] ?? null)
+            || $data['catalog_revision'] < 1
+            || ! is_string($data['catalog_digest'] ?? null)
+            || preg_match('/^[a-f0-9]{64}$/i', $data['catalog_digest']) !== 1
+            || ! is_array($catalog)
+            || ($catalog['schema_version'] ?? null) !== 1
+            || strtoupper((string) ($catalog['product_code'] ?? '')) !== $productCode
+            || ($catalog['catalog_revision'] ?? null) !== $data['catalog_revision']
+            || ! is_array($catalog['packages'] ?? null)
+            || ! array_is_list($catalog['packages'])
+            || ! array_key_exists('published_at', $data)
+            || (! is_string($data['published_at'] ?? null) && ($data['published_at'] ?? null) !== null)) {
+            throw new KernelBridgeLicensingException('invalid_entitlement_catalog_response', 'KernelBridge returned an invalid entitlement catalog.', 502);
+        }
+        foreach ($catalog['packages'] as $package) {
+            if (! is_array($package)
+                || ! is_string($package['key'] ?? null)
+                || ! is_array($package['modules'] ?? null)
+                || ! array_is_list($package['modules'])) {
+                throw new KernelBridgeLicensingException('invalid_entitlement_catalog_response', 'KernelBridge returned an invalid entitlement catalog.', 502);
+            }
+            foreach ($package['modules'] as $module) {
+                if (! is_array($module)
+                    || ! is_string($module['key'] ?? null)
+                    || ! is_array($module['capabilities'] ?? null)
+                    || ! array_is_list($module['capabilities'])) {
+                    throw new KernelBridgeLicensingException('invalid_entitlement_catalog_response', 'KernelBridge returned an invalid entitlement catalog.', 502);
+                }
+                foreach ($module['capabilities'] as $capability) {
+                    if (! is_array($capability)
+                        || ! is_string($capability['key'] ?? null)
+                        || ! in_array($capability['type'] ?? null, ['capability', 'limit'], true)) {
+                        throw new KernelBridgeLicensingException('invalid_entitlement_catalog_response', 'KernelBridge returned an invalid entitlement catalog.', 502);
+                    }
+                }
+            }
+        }
+        if (($data['published_at'] ?? null) !== null && strtotime($data['published_at']) === false) {
+            throw new KernelBridgeLicensingException('invalid_entitlement_catalog_response', 'KernelBridge returned an invalid catalog timestamp.', 502);
+        }
+
+        return [
+            'product_code' => $productCode,
+            'catalog_revision' => $data['catalog_revision'],
+            'catalog_digest' => strtolower($data['catalog_digest']),
+            'published_at' => $data['published_at'],
+            'catalog' => $catalog,
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function installations(KernelBridgeAccountLink $link, int $page): array
     {

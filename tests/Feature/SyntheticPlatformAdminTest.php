@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Membership;
+use App\Models\KernelBridgeAccountLink;
+use App\Models\KernelBridgeEntitlementCatalog;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -10,6 +12,7 @@ use Database\Seeders\SyntheticPlatformAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Tests\TestCase;
@@ -60,7 +63,9 @@ class SyntheticPlatformAdminTest extends TestCase
         $admin = $this->platformAdmin();
         $organization = Organization::factory()->create();
         $this->getJson('/api/v1/platform/organizations')->assertUnauthorized();
+        $this->getJson('/api/v1/platform/entitlements')->assertUnauthorized();
         $this->actingAs($admin)->getJson('/api/v1/platform/organizations')->assertForbidden();
+        $this->getJson('/api/v1/platform/entitlements')->assertForbidden();
         $this->actingAsMfa($admin)->getJson('/api/v1/platform/organizations')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/organizations')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson("/api/v1/organizations/{$organization->id}")->assertForbidden();
@@ -72,6 +77,7 @@ class SyntheticPlatformAdminTest extends TestCase
         $this->postJson('/api/v1/platform/organizations', ['name' => 'Denied', 'email' => 'test@example.test'])->assertForbidden();
         config(['platform.synthetic_management_enabled' => false]);
         $this->actingAsMfa($admin)->getJson('/api/v1/platform/organizations')->assertNotFound();
+        $this->getJson('/api/v1/platform/entitlements')->assertNotFound();
         config(['platform.synthetic_management_enabled' => true]);
         $this->app['env'] = 'production';
         try {
@@ -79,6 +85,87 @@ class SyntheticPlatformAdminTest extends TestCase
         } finally {
             $this->app['env'] = 'testing';
         }
+    }
+
+    public function test_platform_admin_can_sync_catalog_and_view_kernelbridge_grants_read_only(): void
+    {
+        config([
+            'kernelbridge.api_url' => 'https://kernelbridge.test/api/v1',
+            'kernelbridge.product_code' => 'MEDISPHERE',
+            'kernelbridge.product_credential' => 'test-product-credential',
+        ]);
+        $admin = $this->platformAdmin();
+        $publishedAt = now()->toISOString();
+        $catalog = [
+            'schema_version' => 1,
+            'product_code' => 'MEDISPHERE',
+            'catalog_revision' => 1,
+            'packages' => [[
+                'key' => 'pharmacy',
+                'modules' => [[
+                    'key' => 'pharmacy',
+                    'capabilities' => [[
+                        'key' => 'medisphere.module.pharmacy',
+                        'type' => 'capability',
+                        'description' => 'Pharmacy operations.',
+                    ]],
+                ]],
+            ]],
+            'plans' => [],
+        ];
+        Http::fake([
+            '*platform/entitlement-catalog' => Http::response(['success' => true, 'data' => [
+                'product_code' => 'MEDISPHERE',
+                'catalog_revision' => 1,
+                'catalog_digest' => str_repeat('a', 64),
+                'published_at' => $publishedAt,
+                'catalog' => $catalog,
+            ]]),
+        ]);
+
+        $this->actingAsMfa($admin)->getJson('/api/v1/platform/entitlements')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.catalogs');
+        $this->postJson('/api/v1/platform/entitlements/catalog/sync')
+            ->assertOk()
+            ->assertJsonPath('data.catalog_revision', 1);
+        $this->assertDatabaseHas('kernel_bridge_entitlement_catalogs', [
+            'product_code' => 'MEDISPHERE',
+            'catalog_revision' => 1,
+            'catalog_digest' => str_repeat('a', 64),
+        ]);
+
+        $organization = Organization::factory()->create(['name' => 'Clinic Group']);
+        KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'license_uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'plan_name' => 'Pharmacy',
+            'subscription_status' => 'active',
+            'entitlement_framework' => [
+                'schema_version' => 1,
+                'source' => 'product_platform',
+                'catalog_revision' => 1,
+                'source_revision' => 3,
+                'grants' => [
+                    'medisphere.module.pharmacy' => ['type' => 'capability', 'enabled' => true],
+                ],
+            ],
+        ]);
+
+        $response = $this->getJson('/api/v1/platform/entitlements')
+            ->assertOk()
+            ->assertJsonPath('data.catalogs.0.catalog.packages.0.modules.0.capabilities.0.key', 'medisphere.module.pharmacy')
+            ->assertJsonPath('data.organizations.0.organization_name', 'Clinic Group')
+            ->assertJsonPath('data.organizations.0.entitlement_framework.source_revision', 3);
+        $grants = $response->json('data.organizations.0.entitlement_framework.grants');
+        $this->assertSame(
+            ['type' => 'capability', 'enabled' => true],
+            $grants['medisphere.module.pharmacy'],
+        );
+        $this->assertSame(1, KernelBridgeEntitlementCatalog::query()->count());
     }
 
     public function test_platform_provisions_and_invites_without_granting_membership(): void

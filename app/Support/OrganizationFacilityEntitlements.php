@@ -13,6 +13,13 @@ final class OrganizationFacilityEntitlements
             return false;
         }
 
+        if ($this->hasFrameworkSnapshot($organization)) {
+            $grant = $this->frameworkGrant($organization, 'medisphere.module.branch_management');
+
+            return ($grant['type'] ?? null) === 'capability'
+                && ($grant['enabled'] ?? false) === true;
+        }
+
         $grant = $this->grant($organization, 'facility_management');
         if ($grant !== null) {
             return ($grant['enabled'] ?? false) === true;
@@ -23,11 +30,19 @@ final class OrganizationFacilityEntitlements
 
     public function facilityLimit(Organization $organization): ?int
     {
+        if ($this->hasFrameworkSnapshot($organization)) {
+            return $this->typedLimit($this->frameworkGrant($organization, 'medisphere.limit.max_facilities'));
+        }
+
         return $this->limit($this->grant($organization, 'max_facilities'));
     }
 
     public function serverLimit(Organization $organization): ?int
     {
+        if ($this->hasFrameworkSnapshot($organization)) {
+            return $this->typedLimit($this->frameworkGrant($organization, 'medisphere.limit.max_server_installations'));
+        }
+
         return $this->limit(
             $this->grant($organization, 'max_servers')
                 ?? $this->grant($organization, 'max_server_installations'),
@@ -68,6 +83,30 @@ final class OrganizationFacilityEntitlements
         return 0;
     }
 
+    /**
+     * @param  array<string, mixed>|null  $grant
+     */
+    private function typedLimit(?array $grant): ?int
+    {
+        if ($grant === null || ($grant['type'] ?? null) !== 'limit') {
+            return 0;
+        }
+        if (($grant['state'] ?? null) === 'unlimited') {
+            return null;
+        }
+        if (($grant['state'] ?? null) !== 'finite') {
+            return 0;
+        }
+
+        $value = $grant['value'] ?? null;
+        if ((is_int($value) && $value >= 0)
+            || (is_float($value) && is_finite($value) && $value >= 0)) {
+            return (int) floor($value);
+        }
+
+        return 0;
+    }
+
     public function requireEnabled(Organization $organization): void
     {
         abort_unless(
@@ -100,5 +139,20 @@ final class OrganizationFacilityEntitlements
         }
 
         return null;
+    }
+
+    private function hasFrameworkSnapshot(Organization $organization): bool
+    {
+        return is_array($organization->kernelBridgeAccountLink?->entitlement_framework);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function frameworkGrant(Organization $organization, string $key): ?array
+    {
+        $framework = $organization->kernelBridgeAccountLink?->entitlement_framework;
+        $grants = is_array($framework) ? ($framework['grants'] ?? null) : null;
+        $grant = is_array($grants) ? ($grants[$key] ?? null) : null;
+
+        return is_array($grant) ? $grant : null;
     }
 }

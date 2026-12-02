@@ -65,6 +65,23 @@ class KernelBridgeLicensingTest extends TestCase
                         ['key' => 'max_facilities', 'enabled' => true, 'limit' => 'unlimited'],
                         ['key' => 'max_servers', 'enabled' => true, 'limit' => 'unlimited'],
                     ],
+                    'entitlement_framework' => [
+                        'schema_version' => 1,
+                        'source' => 'product_platform',
+                        'catalog_revision' => 4,
+                        'source_revision' => 9,
+                        'grants' => [
+                            'medisphere.module.branch_management' => ['type' => 'capability', 'enabled' => true],
+                            'medisphere.limit.max_facilities' => [
+                                'type' => 'limit', 'state' => 'unlimited',
+                                'unit' => 'facilities', 'scope' => 'organization',
+                            ],
+                            'medisphere.limit.max_server_installations' => [
+                                'type' => 'limit', 'state' => 'unlimited',
+                                'unit' => 'installations', 'scope' => 'organization',
+                            ],
+                        ],
+                    ],
                     'expires_at' => $expiresAt,
                 ]]);
             }
@@ -86,6 +103,8 @@ class KernelBridgeLicensingTest extends TestCase
             ->assertJsonPath('data.link_uuid', $linkUuid)
             ->assertJsonPath('data.plan_name', 'Professional')
             ->assertJsonPath('data.entitlement_revision', 8)
+            ->assertJsonPath('data.entitlement_framework.catalog_revision', 4)
+            ->assertJsonPath('data.entitlement_framework.source_revision', 9)
             ->assertJsonMissingPath('data.activation_code');
 
         $link = KernelBridgeAccountLink::query()->where('organization_id', $organization->id)->firstOrFail();

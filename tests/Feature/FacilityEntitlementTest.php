@@ -126,4 +126,47 @@ class FacilityEntitlementTest extends TestCase
             'name' => 'Second Server',
         ])->assertStatus(409);
     }
+
+    public function test_signed_framework_grants_enforce_typed_facility_and_server_limits(): void
+    {
+        [$user, $organization] = $this->setupOrganization([]);
+        $organization->kernelBridgeAccountLink->forceFill([
+            'entitlement_framework' => [
+                'schema_version' => 1,
+                'source' => 'product_platform',
+                'catalog_revision' => 1,
+                'source_revision' => 2,
+                'grants' => [
+                    'medisphere.module.branch_management' => ['type' => 'capability', 'enabled' => true],
+                    'medisphere.limit.max_facilities' => [
+                        'type' => 'limit', 'state' => 'finite', 'value' => 2,
+                        'unit' => 'facilities', 'scope' => 'organization',
+                    ],
+                    'medisphere.limit.max_server_installations' => [
+                        'type' => 'limit', 'state' => 'finite', 'value' => 1,
+                        'unit' => 'installations', 'scope' => 'organization',
+                    ],
+                ],
+            ],
+        ])->save();
+        $this->actingAsMfa($user);
+
+        $this->getJson("/api/v1/organizations/{$organization->id}")
+            ->assertOk()
+            ->assertJsonPath('data.facility_management_enabled', true)
+            ->assertJsonPath('data.facility_limit', 2)
+            ->assertJsonPath('data.server_limit', 1);
+        $first = $this->postJson("/api/v1/organizations/{$organization->id}/facilities", ['name' => 'First'])->assertCreated();
+        $second = $this->postJson("/api/v1/organizations/{$organization->id}/facilities", ['name' => 'Second'])->assertCreated();
+        $this->postJson("/api/v1/organizations/{$organization->id}/facilities", ['name' => 'Third'])->assertStatus(409);
+
+        $this->postJson("/api/v1/organizations/{$organization->id}/installations", [
+            'facility_id' => $first->json('data.id'),
+            'name' => 'First Server',
+        ])->assertCreated();
+        $this->postJson("/api/v1/organizations/{$organization->id}/installations", [
+            'facility_id' => $second->json('data.id'),
+            'name' => 'Second Server',
+        ])->assertStatus(409);
+    }
 }

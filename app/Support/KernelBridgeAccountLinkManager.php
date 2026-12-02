@@ -123,6 +123,7 @@ class KernelBridgeAccountLinkManager
             'plan_name' => $link->plan_name,
             'entitlement_revision' => $link->entitlement_revision,
             'entitlements' => $link->entitlements ?? [],
+            'entitlement_framework' => $link->entitlement_framework,
             'starts_at' => $link->starts_at?->toISOString(),
             'ends_at' => $link->ends_at?->toISOString(),
             'expires_at' => $link->expires_at?->toISOString(),
@@ -141,6 +142,39 @@ class KernelBridgeAccountLinkManager
             throw new KernelBridgeLicensingException('invalid_licensing_response', 'KernelBridge returned an invalid entitlement snapshot.', 502);
         }
 
+        $framework = $data['entitlement_framework'] ?? null;
+        if ($framework !== null) {
+            if (! is_array($framework)
+                || ($framework['schema_version'] ?? null) !== 1
+                || ($framework['source'] ?? null) !== 'product_platform'
+                || ! is_int($framework['catalog_revision'] ?? null)
+                || $framework['catalog_revision'] < 1
+                || ! is_int($framework['source_revision'] ?? null)
+                || $framework['source_revision'] < 1
+                || ! is_array($framework['grants'] ?? null)) {
+                throw new KernelBridgeLicensingException('invalid_licensing_response', 'KernelBridge returned an invalid signed-entitlement view.', 502);
+            }
+            foreach ($framework['grants'] as $key => $grant) {
+                if (! is_string($key)
+                    || preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) !== 1
+                    || ! is_array($grant)
+                    || ! in_array($grant['type'] ?? null, ['capability', 'limit'], true)) {
+                    throw new KernelBridgeLicensingException('invalid_licensing_response', 'KernelBridge returned an invalid signed-entitlement grant.', 502);
+                }
+                if (($grant['type'] === 'capability' && ! is_bool($grant['enabled'] ?? null))
+                    || ($grant['type'] === 'limit'
+                        && (! in_array($grant['state'] ?? null, ['finite', 'unlimited'], true)
+                            || ! is_string($grant['unit'] ?? null)
+                            || ! is_string($grant['scope'] ?? null)
+                            || (($grant['state'] ?? null) === 'finite'
+                                && ((! is_int($grant['value'] ?? null) && ! is_float($grant['value'] ?? null))
+                                    || ! is_finite((float) ($grant['value'] ?? 0))
+                                    || $grant['value'] < 0))))) {
+                    throw new KernelBridgeLicensingException('invalid_licensing_response', 'KernelBridge returned an invalid signed-entitlement grant.', 502);
+                }
+            }
+        }
+
         return [
             'subscription_uuid' => $data['subscription_uuid'] ?? null,
             'product_code' => strtoupper((string) $data['product_code']),
@@ -150,6 +184,7 @@ class KernelBridgeAccountLinkManager
             'plan_name' => is_array($data['plan'] ?? null) ? ($data['plan']['name'] ?? null) : null,
             'entitlement_revision' => isset($data['entitlement_revision']) ? (int) $data['entitlement_revision'] : null,
             'entitlements' => $data['entitlements'],
+            'entitlement_framework' => $framework,
             'starts_at' => $data['starts_at'] ?? null,
             'ends_at' => $data['ends_at'] ?? null,
             'expires_at' => $data['expires_at'] ?? null,

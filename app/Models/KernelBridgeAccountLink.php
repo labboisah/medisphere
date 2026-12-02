@@ -16,6 +16,7 @@ class KernelBridgeAccountLink extends Model
     {
         return [
             'entitlements' => 'array',
+            'entitlement_framework' => 'array',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'expires_at' => 'datetime',
