@@ -46,9 +46,29 @@ class OrganizationAccess
             ->where('role', 'like', 'custom:%')->pluck('role')
             ->map(fn (string $role) => self::roleId($role))->filter()->values()->all();
 
-        return OrganizationRole::query()->whereIn('id', $roleIds)->get()
+        $permissions = OrganizationRole::query()->whereIn('id', $roleIds)->get()
             ->flatMap(fn (OrganizationRole $role) => $role->permissions)
             ->intersect(self::PERMISSIONS)->unique()->values()->all();
+
+        if (self::memberships($user, $organization)->where('role', 'facility_admin')->whereNotNull('facility_id')->exists()) {
+            $permissions[] = 'business_data.view';
+        }
+
+        return array_values(array_unique($permissions));
+    }
+
+    public static function businessFacilityScope(User $user, Organization $organization): ?string
+    {
+        if (self::isAdministrator($user, $organization)) {
+            return null;
+        }
+
+        $facilityId = self::memberships($user, $organization)
+            ->where('role', 'facility_admin')
+            ->whereNotNull('facility_id')
+            ->value('facility_id');
+
+        return is_string($facilityId) ? $facilityId : null;
     }
 
     public static function can(User $user, Organization $organization, string $permission): bool

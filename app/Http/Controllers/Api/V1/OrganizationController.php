@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Organization;
+use App\Support\OrganizationBusinessEntitlements;
 use App\Support\OrganizationFacilityEntitlements;
 use App\Support\OrganizationOnboardingStatus;
 use Illuminate\Http\JsonResponse;
@@ -22,8 +23,12 @@ class OrganizationController
         return response()->json($organizations);
     }
 
-    public function show(Request $request, Organization $organization, OrganizationFacilityEntitlements $facilityEntitlements): JsonResponse
-    {
+    public function show(
+        Request $request,
+        Organization $organization,
+        OrganizationFacilityEntitlements $facilityEntitlements,
+        OrganizationBusinessEntitlements $businessEntitlements,
+    ): JsonResponse {
         OrganizationAccess::requireMember($request->user(), $organization);
         $canManage = OrganizationAccess::isAdministrator($request->user(), $organization);
         $permissions = OrganizationAccess::permissions($request->user(), $organization);
@@ -38,6 +43,7 @@ class OrganizationController
             'facility_management_enabled' => $facilityManagementEnabled,
             'facility_limit' => $facilityManagementEnabled ? $facilityEntitlements->facilityLimit($organization) : null,
             'server_limit' => $facilityManagementEnabled ? $facilityEntitlements->serverLimit($organization) : null,
+            'business_insights' => $businessEntitlements->features($organization),
             'permissions' => $permissions,
             'onboarding' => $onboarding ? $onboarding->only([
                 'legal_name', 'organization_type', 'ownership_type', 'owner_name',

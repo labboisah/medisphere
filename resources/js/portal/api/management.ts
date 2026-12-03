@@ -13,26 +13,37 @@ export function managementError(error: unknown): string {
 export type Organization = { id: string; name: string; status: string }
 export type BusinessDomain = { id: number; slug: string; name: string }
 export type BusinessDomainOptions = { available: BusinessDomain[]; selected: BusinessDomain[] }
+export type BusinessInsightFeatures = {
+  enabled: boolean
+  pharmacy: boolean
+  billing: boolean
+  finance: boolean
+  synchronization: boolean
+  gross_profit: boolean
+  cash_flow: boolean
+}
 export type PharmacyFacilitySummary = {
   facility_id: string
   facility_name: string
   currency: string | null
-  billed_revenue: string
-  other_revenue: string
-  collections: string
-  expenses_recorded: string
-  expenses_paid: string
-  stock_purchases: string
-  stock_purchase_payments: string
-  cost_of_goods_sold: string
-  gross_profit: string
-  operating_profit: string
-  cash_flow: string
+  billed_revenue: string | null
+  other_revenue: string | null
+  collections: string | null
+  expenses_recorded: string | null
+  expenses_paid: string | null
+  stock_purchases: string | null
+  stock_purchase_payments: string | null
+  cost_of_goods_sold: string | null
+  gross_profit: string | null
+  operating_profit: string | null
+  cash_flow: string | null
   currency_unavailable: boolean
+  last_business_sync_at: string | null
 }
 export type PharmacyBusinessInsights = {
   from: string
   to: string
+  features: BusinessInsightFeatures
   facilities: PharmacyFacilitySummary[]
   expiry_counts: Record<string, { facility_id: string; expired: number; expiring_30_days: number; expiring_31_to_60_days: number }>
   expiry_alerts: { facility_name: string; medicine_name: string; batch_number: string; quantity_remaining: number; expiry_date: string }[]
@@ -45,6 +56,7 @@ export type OrganizationDetail = Organization & {
   facility_management_enabled: boolean
   facility_limit: number | null
   server_limit: number | null
+  business_insights: BusinessInsightFeatures
   permissions: string[]
   onboarding: {
   legal_name: string; organization_type: string; ownership_type: string; owner_name: string

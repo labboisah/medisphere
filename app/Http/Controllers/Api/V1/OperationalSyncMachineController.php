@@ -60,6 +60,9 @@ final class OperationalSyncMachineController
         try {
             $result = $authenticator->acceptBusinessAuthoritatively((string) $request->bearerToken(), $input['event']);
         } catch (ValidationException $exception) {
+            if (isset($exception->errors()['entitlement'])) {
+                return $this->error('business_sync_not_included', 403);
+            }
             return $this->error(isset($exception->errors()['credential']) ? 'credential_inactive' : 'event_rejected', 422);
         } catch (KernelBridgeLicensingException $exception) {
             if (in_array($exception->httpStatus, [403, 404], true)) {

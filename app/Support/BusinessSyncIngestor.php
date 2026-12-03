@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\OperationalSyncInstallation;
+use App\Models\Organization;
+use App\Support\OrganizationBusinessEntitlements;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,6 +13,8 @@ use JsonException;
 
 final class BusinessSyncIngestor
 {
+    public function __construct(private readonly OrganizationBusinessEntitlements $businessEntitlements) {}
+
     /**
      * @param  array<string, mixed>  $event
      * @return array{event_id: string, status: string}
@@ -55,6 +59,7 @@ final class BusinessSyncIngestor
                 $this->reject('The business sync installation is not active.');
             }
 
+            $organization = Organization::query()->with('kernelBridgeAccountLink')->findOrFail($locked->organization_id);
             $server = DB::table('server_installations')
                 ->where('organization_id', $locked->organization_id)
                 ->where('installation_uuid', $locked->installation_uuid)
@@ -66,6 +71,12 @@ final class BusinessSyncIngestor
                 ->where('organization_business_domains.organization_id', $locked->organization_id)
                 ->where('business_domains.slug', 'pharmacy')->exists()) {
                 $this->reject('The installation is not mapped to an active facility with the Pharmacy domain enabled.');
+            }
+            if (! $this->businessEntitlements->moduleEnabled($organization, 'pharmacy')
+                || ! $this->businessEntitlements->moduleEnabled($organization, 'synchronization')) {
+                throw ValidationException::withMessages([
+                    'entitlement' => 'The active subscription does not include Pharmacy business synchronization.',
+                ]);
             }
 
             $previous = DB::table('business_sync_events')->where('id', $event['event_id'])->first();
