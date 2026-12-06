@@ -45,6 +45,9 @@ class SyntheticInvitationController
                 throw ValidationException::withMessages(['token' => 'This invitation is invalid, expired or already used.']);
             }
             $organization = Organization::query()->whereKey($candidate->organization_id)->lockForUpdate()->firstOrFail();
+            if ($organization->status === 'archived') {
+                throw ValidationException::withMessages(['token' => 'This invitation is no longer available.']);
+            }
             OrganizationAccess::lockRoles();
             $claimed = DB::table('synthetic_invitations')
                 ->where('token_hash', $hash)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())

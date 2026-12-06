@@ -65,6 +65,9 @@ Route::prefix('api/v1')->group(function (): void {
             Route::post('/organizations/{organization}/onboarding', [OrganizationOnboardingController::class, 'store'])->middleware('throttle:10,1')->name('management.onboarding.complete');
             Route::get('/platform/organizations', [SyntheticPlatformController::class, 'index'])->name('management.platform.organizations.index');
             Route::post('/platform/organizations', [SyntheticPlatformController::class, 'store'])->middleware('throttle:10,1')->name('management.platform.organizations.create');
+            Route::patch('/platform/organizations/{organization}', [SyntheticPlatformController::class, 'update'])->name('management.platform.organizations.update');
+            Route::delete('/platform/organizations/{organization}', [SyntheticPlatformController::class, 'archive'])->name('management.platform.organizations.archive');
+            Route::post('/platform/organizations/{organization}/restore', [SyntheticPlatformController::class, 'restore'])->name('management.platform.organizations.restore');
             Route::get('/platform/entitlements', [SyntheticPlatformController::class, 'entitlements'])->name('management.platform.entitlements.index');
             Route::post('/platform/entitlements/catalog/sync', [SyntheticPlatformController::class, 'syncEntitlementCatalog'])->middleware('throttle:10,1')->name('management.platform.entitlements.catalog.sync');
             Route::get('/platform/roles', [OrganizationRoleController::class, 'index'])->name('management.platform.roles.index');

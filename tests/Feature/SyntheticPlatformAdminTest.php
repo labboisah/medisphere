@@ -7,6 +7,7 @@ use App\Models\KernelBridgeAccountLink;
 use App\Models\KernelBridgeEntitlementCatalog;
 use App\Models\Organization;
 use App\Models\User;
+use App\Http\Controllers\Api\V1\OrganizationAccess;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticPlatformAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,6 +85,55 @@ class SyntheticPlatformAdminTest extends TestCase
             $this->getJson('/api/v1/platform/organizations')->assertNotFound();
         } finally {
             $this->app['env'] = 'testing';
+        }
+    }
+
+    public function test_platform_admin_can_update_archive_and_restore_organization_accounts(): void
+    {
+        $admin = $this->platformAdmin();
+        $organization = Organization::factory()->create(['name' => 'Original name', 'status' => 'active']);
+        $member = User::factory()->create();
+        Membership::factory()->create([
+            'user_id' => $member->id,
+            'organization_id' => $organization->id,
+            'role' => 'organization_admin',
+            'facility_id' => null,
+            'status' => 'active',
+        ]);
+
+        $this->actingAsMfa($admin)
+            ->patchJson("/api/v1/platform/organizations/{$organization->id}", ['name' => 'Updated name'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Updated name')
+            ->assertJsonPath('data.status', 'active');
+
+        $this->deleteJson("/api/v1/platform/organizations/{$organization->id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'archived');
+        $archived = $organization->fresh();
+        $this->assertSame('active', $archived->status_before_archive);
+        $this->assertSame(1, $archived->memberships()->count());
+        $this->assertFalse(OrganizationAccess::can($member, $archived, 'users.manage'));
+
+        $this->actingAsMfa($member)->getJson('/api/v1/organizations')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->actingAsMfa($admin)->getJson('/api/v1/platform/organizations')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'archived');
+
+        $this->postJson("/api/v1/platform/organizations/{$organization->id}/restore")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+        $this->assertNull($organization->fresh()->status_before_archive);
+        $this->assertTrue(OrganizationAccess::isAdministrator($member, $organization->fresh()));
+
+        foreach (['update', 'archive', 'restore'] as $action) {
+            $this->assertDatabaseHas('management_audit_events', [
+                'action' => "management.platform.organizations.{$action}",
+                'actor_id' => $admin->id,
+                'organization_id' => $organization->id,
+            ]);
         }
     }
 

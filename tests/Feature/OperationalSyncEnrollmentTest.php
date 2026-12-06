@@ -178,6 +178,12 @@ final class OperationalSyncEnrollmentTest extends TestCase
         $this->assertSame('duplicate', $authenticator->accept($newCredential, $event)['status']);
         $this->assertSame(1, (int) $installation->fresh()->last_sequence);
         $this->assertSame($newCredential, $service->redeem($replacement, $newProof)['credential']);
+        $organization->update(['status' => 'archived']);
+        $this->assertRejected(fn () => $authenticator->accept($newCredential, $event));
+        $this->assertRejected(fn () => $service->issue($link, $server));
+        $this->assertRejected(fn () => $service->redeem($replacement, $newProof));
+        $organization->update(['status' => 'active']);
+        $this->assertSame('duplicate', $authenticator->accept($newCredential, $event)['status']);
         $service->revoke($link, $server);
         $this->assertRejected(fn () => $authenticator->accept($newCredential, $event));
         $this->assertRejected(fn () => $service->redeem($replacement, $newProof));
@@ -207,6 +213,65 @@ final class OperationalSyncEnrollmentTest extends TestCase
             ->andReturn(['data' => [['installation_uuid' => $server, 'status' => 'revoked', 'expires_at' => null]], 'last_page' => 1]);
         $this->assertRejected(fn () => app(OperationalSyncEnrollment::class)->issue($link, $server));
         $this->assertDatabaseCount('operational_sync_enrollment_codes', 0);
+    }
+
+    public function test_archived_organizations_cannot_enroll_redeem_or_use_sync_credentials(): void
+    {
+        $organization = Organization::factory()->create(['status' => 'archived']);
+        $link = KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id, 'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(), 'product_code' => 'MEDISPHERE',
+            'status' => 'approved', 'license_status' => 'active', 'entitlements' => [], 'verified_at' => now(),
+        ]);
+        $server = (string) Str::uuid();
+        $code = str_repeat('a', 43);
+        DB::table('operational_sync_enrollment_codes')->insert([
+            'id' => (string) Str::uuid(),
+            'organization_id' => $organization->id,
+            'link_uuid' => $link->link_uuid,
+            'installation_uuid' => $server,
+            'code_hash' => hash('sha256', $code),
+            'expires_at' => now()->addMinutes(10),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $credential = str_repeat('b', 43);
+        OperationalSyncInstallation::query()->create([
+            'organization_id' => $organization->id,
+            'installation_uuid' => $server,
+            'link_uuid' => $link->link_uuid,
+            'status' => 'active',
+            'credential_hash' => hash('sha256', $credential),
+            'last_sequence' => 0,
+        ]);
+
+        $this->mock(KernelBridgeLicensingClient::class)->shouldNotReceive('installations');
+        $enrollment = app(OperationalSyncEnrollment::class);
+        $this->assertRejected(fn () => $enrollment->issue($link, $server));
+        $this->assertRejected(fn () => $enrollment->redeem($code, [
+            'payload_json' => '{}',
+            'signature' => 'signature',
+            'algorithm' => 'ed25519',
+            'key_id' => 'test',
+        ]));
+        $authenticator = app(OperationalSyncAuthenticator::class);
+        $this->assertRejected(fn () => $authenticator->accept($credential, []));
+
+        $organization->update(['status' => 'active']);
+        $payload = json_encode([
+            'version' => '1.0',
+            'pending_count' => 0,
+            'failed_count' => 0,
+            'enabled_modules' => ['core'],
+        ], JSON_THROW_ON_ERROR);
+        $eventPayload = [
+            'event_id' => (string) Str::uuid(),
+            'sequence' => 1,
+            'occurred_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
+            'payload_json' => $payload,
+            'payload_sha256' => hash('sha256', $payload),
+        ];
+        $this->assertSame('accepted', $authenticator->accept($credential, $eventPayload)['status']);
     }
 
     public static function machineApiUrls(): array

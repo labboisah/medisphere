@@ -37,6 +37,65 @@ class SyntheticPlatformController
         return response()->json(['data' => $organization->only(['id', 'name', 'status'])], 201);
     }
 
+    public function update(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($request->user()->synthetic_platform_admin, 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'id' => ['missing'],
+            'status' => ['missing'],
+            'legal_identity_reference' => ['missing'],
+        ]);
+
+        $organization = DB::transaction(function () use ($data, $organization): Organization {
+            $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $locked->name = $data['name'];
+            $locked->save();
+
+            return $locked;
+        });
+
+        return response()->json(['data' => $organization->only(['id', 'name', 'status'])]);
+    }
+
+    public function archive(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($request->user()->synthetic_platform_admin, 403);
+
+        $organization = DB::transaction(function () use ($organization): Organization {
+            $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'archived') {
+                $locked->forceFill([
+                    'status_before_archive' => $locked->status,
+                    'status' => 'archived',
+                ])->save();
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['data' => $organization->only(['id', 'name', 'status'])]);
+    }
+
+    public function restore(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($request->user()->synthetic_platform_admin, 403);
+
+        $organization = DB::transaction(function () use ($organization): Organization {
+            $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'archived') {
+                $locked->forceFill([
+                    'status' => $locked->status_before_archive ?: 'inactive',
+                    'status_before_archive' => null,
+                ])->save();
+            }
+
+            return $locked;
+        });
+
+        return response()->json(['data' => $organization->only(['id', 'name', 'status'])]);
+    }
+
     public function entitlements(Request $request): JsonResponse
     {
         abort_unless($request->user()->synthetic_platform_admin, 403);

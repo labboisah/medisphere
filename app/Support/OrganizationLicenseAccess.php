@@ -14,8 +14,10 @@ class OrganizationLicenseAccess
     public function permits(KernelBridgeAccountLink $link): bool
     {
         $now = now();
+        $organizationStatus = Organization::query()->whereKey($link->organization_id)->value('status');
 
-        if ($link->status !== 'approved'
+        if (! is_string($organizationStatus) || $organizationStatus === 'archived'
+            || $link->status !== 'approved'
             || strtoupper($link->product_code) !== strtoupper((string) config('kernelbridge.product_code'))
             || ! in_array($link->license_status, ['active', 'trial', 'grace'], true)
             || ($link->subscription_uuid !== null && ! in_array($link->subscription_status, ['active', 'trial', 'grace'], true))

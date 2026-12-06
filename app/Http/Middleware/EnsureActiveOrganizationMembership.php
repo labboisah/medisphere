@@ -19,6 +19,7 @@ class EnsureActiveOrganizationMembership
         if (! $organization instanceof Organization) {
             abort(404);
         }
+        abort_unless($organization->status !== 'archived', 404);
 
         $membership = $request->user()
             ->memberships()

@@ -25,6 +25,10 @@ class OrganizationAccess
 
     public static function isAdministrator(User $user, Organization $organization): bool
     {
+        if ($organization->status === 'archived') {
+            return false;
+        }
+
         return self::memberships($user, $organization)
             ->where('role', 'organization_admin')
             ->whereNull('facility_id')
@@ -38,6 +42,10 @@ class OrganizationAccess
 
     public static function permissions(User $user, Organization $organization): array
     {
+        if ($organization->status === 'archived') {
+            return [];
+        }
+
         if (self::isAdministrator($user, $organization)) {
             return self::PERMISSIONS;
         }
@@ -73,6 +81,10 @@ class OrganizationAccess
 
     public static function can(User $user, Organization $organization, string $permission): bool
     {
+        if ($organization->status === 'archived') {
+            return false;
+        }
+
         return in_array($permission, self::permissions($user, $organization), true);
     }
 
@@ -100,6 +112,8 @@ class OrganizationAccess
 
     public static function requireMember(User $user, Organization $organization): void
     {
+        abort_unless($organization->status !== 'archived', 404);
+
         $allowed = self::memberships($user, $organization)
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $query) => $query->where('role', 'organization_admin')->whereNull('facility_id'))

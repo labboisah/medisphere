@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loading } from './Loading'
 import { csrfToken, request, ApiError, type CurrentSession } from './api/session'
-import { managementError, type Organization, type Page } from './api/management'
+import {
+  archivePlatformOrganization,
+  managementError,
+  platformOrganizations,
+  restorePlatformOrganization,
+  updatePlatformOrganization,
+  type Organization,
+  type Page,
+} from './api/management'
 import { Pagination } from './Management'
 import { PlatformRoles } from './PlatformRoles'
 import './Dashboard.css'
@@ -114,11 +122,13 @@ export function PlatformDashboard({ session, onSignOut, onOrganizationWorkspace 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editingOrganizationId, setEditingOrganizationId] = useState<string | null>(null)
+  const [editingOrganizationName, setEditingOrganizationName] = useState('')
   const [view, setView] = useState<'organizations' | 'roles' | 'entitlements'>('organizations')
 
   useEffect(() => {
     let active = true
-    request<Page<Organization>>(`/api/v1/platform/organizations?page=${page}`).then((result) => {
+    platformOrganizations(page).then((result) => {
       if (active) { setList(result); setError('') }
     }).catch((cause: unknown) => { if (active) { setList(null); setError(managementError(cause)) } })
     return () => { active = false }
@@ -141,12 +151,53 @@ export function PlatformDashboard({ session, onSignOut, onOrganizationWorkspace 
     } finally { setBusy(false) }
   }
 
+  async function saveOrganization(id: string) {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await updatePlatformOrganization(id, editingOrganizationName.trim())
+      setEditingOrganizationId(null)
+      setEditingOrganizationName('')
+      setRefresh((value) => value + 1)
+      setNotice('Organization account updated.')
+    } catch (cause) {
+      setError(managementError(cause))
+    } finally { setBusy(false) }
+  }
+
+  async function archiveOrganization(item: Organization) {
+    if (!window.confirm(`Archive ${item.name}? Organization access will be disabled, but its records will be preserved.`)) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await archivePlatformOrganization(item.id)
+      setRefresh((value) => value + 1)
+      setNotice('Organization archived. Its records were preserved and member access was disabled.')
+    } catch (cause) {
+      setError(managementError(cause))
+    } finally { setBusy(false) }
+  }
+
+  async function restoreOrganization(item: Organization) {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await restorePlatformOrganization(item.id)
+      setRefresh((value) => value + 1)
+      setNotice('Organization restored.')
+    } catch (cause) {
+      setError(managementError(cause))
+    } finally { setBusy(false) }
+  }
+
   return <div className="dashboard">
     <a className="skip-link" href="#platform-main">Skip to dashboard content</a>
     <aside className="dashboard-sidebar">
       <div className="dashboard-brand"><img className="brand-logo" src="/medisphere-logo.png" alt="" /><span>Medi<span className="brand-accent">Sphere</span><small>PLATFORM</small></span></div>
       <p className="dashboard-nav-label">PLATFORM ADMINISTRATION</p>
-      <nav className="dashboard-nav" aria-label="Platform navigation"><button type="button" aria-current={view === 'organizations' ? 'page' : undefined} onClick={() => setView('organizations')}><span>Organizations</span></button><button type="button" aria-current={view === 'entitlements' ? 'page' : undefined} onClick={() => setView('entitlements')}><span>Entitlements</span></button><button type="button" aria-current={view === 'roles' ? 'page' : undefined} onClick={() => setView('roles')}><span>Roles and permissions</span></button><button type="button" onClick={onOrganizationWorkspace}>Organization workspace</button></nav>
+      <nav className="dashboard-nav platform-dashboard-nav" aria-label="Platform navigation">
+        <button type="button" aria-current={view === 'organizations' ? 'page' : undefined} onClick={() => setView('organizations')}><span>Organizations</span></button>
+        <button type="button" aria-current={view === 'entitlements' ? 'page' : undefined} onClick={() => setView('entitlements')}><span>Entitlements</span></button>
+        <button type="button" aria-current={view === 'roles' ? 'page' : undefined} onClick={() => setView('roles')}><span>Roles and permissions</span></button>
+        <button type="button" onClick={onOrganizationWorkspace}>Organization workspace</button>
+      </nav>
       <div className="dashboard-sidebar-note"><strong>Test environment</strong><p>Use made-up data only. This account cannot access organization facilities.</p></div>
     </aside>
     <div className="dashboard-body">
@@ -163,10 +214,31 @@ export function PlatformDashboard({ session, onSignOut, onOrganizationWorkspace 
             <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Please wait...' : 'Create and send invitation'}</button>
           </form>
         </section>
-        <section className="dashboard-panel" style={{ marginTop: '1rem' }}><h2>Provisioned organizations</h2><p>Only names and recorded statuses are shown. Organization data requires separate membership.</p>
+        <section className="dashboard-panel" style={{ marginTop: '1rem' }}><h2>Organization accounts</h2><p>Update an account name, or archive it to disable member access while preserving its records.</p>
           {!list && !error && <Loading message="Loading organizations..." />}
           {!list && error && <button className="dashboard-action" type="button" onClick={() => setRefresh((value) => value + 1)}>Try again</button>}
-          {list && <>{list.data.length === 0 ? <p>No organizations have been created.</p> : <ul className="management-facilities">{list.data.map((item) => <li key={item.id}><strong>{item.name}</strong><span className="dashboard-status">{item.status}</span></li>)}</ul>}<Pagination page={list.current_page} last={list.last_page} onChange={(next) => { setList(null); setPage(next) }} /></>}
+          {list && <>{list.data.length === 0 ? <p>No organizations have been created.</p> : <ul className="platform-organization-list">{list.data.map((item) => <li key={item.id}>
+            {editingOrganizationId === item.id
+              ? <div className="platform-organization-edit">
+                <label htmlFor={`platform-org-edit-${item.id}`}>Organization name</label>
+                <input id={`platform-org-edit-${item.id}`} maxLength={255} value={editingOrganizationName} onChange={(event) => setEditingOrganizationName(event.target.value)} />
+              </div>
+              : <strong>{item.name}</strong>}
+            <span className={`dashboard-status${item.status === 'archived' ? ' dashboard-status-archived' : ''}`}>{item.status}</span>
+            <div className="platform-organization-actions">
+              {editingOrganizationId === item.id
+                ? <>
+                  <button type="button" className="dashboard-action" disabled={busy || !editingOrganizationName.trim()} onClick={() => { void saveOrganization(item.id) }}>Save</button>
+                  <button type="button" className="dashboard-action" disabled={busy} onClick={() => { setEditingOrganizationId(null); setEditingOrganizationName('') }}>Cancel</button>
+                </>
+                : item.status === 'archived'
+                  ? <button type="button" className="dashboard-action" disabled={busy} onClick={() => { void restoreOrganization(item) }}>Restore</button>
+                  : <>
+                    <button type="button" className="dashboard-action" disabled={busy} onClick={() => { setEditingOrganizationId(item.id); setEditingOrganizationName(item.name) }}>Edit</button>
+                    <button type="button" className="dashboard-action dashboard-action-danger" disabled={busy} onClick={() => { void archiveOrganization(item) }}>Archive</button>
+                  </>}
+            </div>
+          </li>)}</ul>}<Pagination page={list.current_page} last={list.last_page} onChange={(next) => { setList(null); setPage(next) }} /></>}
         </section>
         </>}
       </main>

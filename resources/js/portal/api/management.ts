@@ -142,6 +142,7 @@ type ActivationCode = { installation_uuid: string; activation_code: string; expi
 
 const base = '/api/v1/organizations'
 const organizationPath = (id: string) => `${base}/${encodeURIComponent(id)}`
+const platformOrganizationPath = (id: string) => `/api/v1/platform/organizations/${encodeURIComponent(id)}`
 
 export async function operationalSyncSummary(id: string): Promise<OperationalSyncSummary> {
   const result = await request<Envelope<OperationalSyncSummary>>(`${organizationPath(id)}/operational-sync-summary`, { cache: 'no-store' })
@@ -154,6 +155,27 @@ export function organizations(page: number, perPage = 100): Promise<Page<Organiz
 
 export async function organization(id: string): Promise<OrganizationDetail> {
   return (await request<Envelope<OrganizationDetail>>(organizationPath(id))).data
+}
+
+export function platformOrganizations(page: number): Promise<Page<Organization>> {
+  return request(`/api/v1/platform/organizations?page=${page}`)
+}
+
+export function updatePlatformOrganization(id: string, name: string): Promise<Organization> {
+  return write(platformOrganizationPath(id), 'PATCH', { name })
+}
+
+export async function archivePlatformOrganization(id: string): Promise<Organization> {
+  const token = await csrfToken()
+  const result = await request<Envelope<Organization>>(platformOrganizationPath(id), {
+    method: 'DELETE',
+    headers: { 'X-CSRF-TOKEN': token },
+  })
+  return result.data
+}
+
+export function restorePlatformOrganization(id: string): Promise<Organization> {
+  return write(`${platformOrganizationPath(id)}/restore`, 'POST', {})
 }
 
 export async function businessDomains(id: string): Promise<BusinessDomainOptions> {

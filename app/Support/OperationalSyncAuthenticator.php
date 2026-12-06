@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KernelBridgeAccountLink;
 use App\Models\OperationalSyncInstallation;
+use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -82,6 +83,10 @@ final class OperationalSyncAuthenticator
         }
 
         return DB::transaction(function () use ($candidate, $digest, $event): array {
+            $organization = Organization::query()->whereKey($candidate->organization_id)->lockForUpdate()->first();
+            if (! $organization || $organization->status === 'archived') {
+                $this->reject();
+            }
             $link = KernelBridgeAccountLink::query()->where('organization_id', $candidate->organization_id)
                 ->where('link_uuid', $candidate->link_uuid)->lockForUpdate()->first();
             $installation = OperationalSyncInstallation::query()->whereKey($candidate->id)->lockForUpdate()->first();

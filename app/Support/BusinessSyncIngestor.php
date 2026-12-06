@@ -54,12 +54,17 @@ final class BusinessSyncIngestor
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
         return DB::transaction(function () use ($installation, $event, $occurredAt, $envelopeHash, $record): array {
+            $organization = Organization::query()->whereKey($installation->organization_id)
+                ->lockForUpdate()->first();
+            if (! $organization || $organization->status === 'archived') {
+                $this->reject('The organization account is archived.');
+            }
             $locked = OperationalSyncInstallation::query()->lockForUpdate()->findOrFail($installation->id);
-            if ($locked->status !== 'active') {
+            if ($locked->organization_id !== $organization->id || $locked->status !== 'active') {
                 $this->reject('The business sync installation is not active.');
             }
 
-            $organization = Organization::query()->with('kernelBridgeAccountLink')->findOrFail($locked->organization_id);
+            $organization->load('kernelBridgeAccountLink');
             $server = DB::table('server_installations')
                 ->where('organization_id', $locked->organization_id)
                 ->where('installation_uuid', $locked->installation_uuid)

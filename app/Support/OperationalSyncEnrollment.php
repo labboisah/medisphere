@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\KernelBridgeAccountLink;
 use App\Models\OperationalSyncInstallation;
+use App\Models\Organization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -30,8 +31,10 @@ final class OperationalSyncEnrollment
         $code = $this->secret();
         $expires = now()->addMinutes(10);
         DB::transaction(function () use ($link, $installationUuid, $code, $expires): void {
+            $organization = Organization::query()->whereKey($link->organization_id)->lockForUpdate()->first();
             $current = KernelBridgeAccountLink::query()->lockForUpdate()->find($link->id);
-            if (! $current || ! $this->licenseAccess->permits($current) || $current->link_uuid !== $link->link_uuid) {
+            if (! $organization || $organization->status === 'archived' || ! $current
+                || ! $this->licenseAccess->permits($current) || $current->link_uuid !== $link->link_uuid) {
                 $this->reject();
             }
             DB::table('operational_sync_enrollment_codes')
@@ -93,11 +96,13 @@ final class OperationalSyncEnrollment
         }
 
         return DB::transaction(function () use ($candidate, $codeHash, $proof, $proofHash): array {
+            $organization = Organization::query()->whereKey($candidate->organization_id)->lockForUpdate()->first();
             $link = KernelBridgeAccountLink::query()->where('organization_id', $candidate->organization_id)
                 ->where('link_uuid', $candidate->link_uuid)->lockForUpdate()->first();
             $record = DB::table('operational_sync_enrollment_codes')->where('id', $candidate->id)
                 ->where('code_hash', $codeHash)->lockForUpdate()->first();
-            if (! $record || Carbon::parse($record->expires_at)->isPast()) {
+            if (! $organization || $organization->status === 'archived'
+                || ! $record || Carbon::parse($record->expires_at)->isPast()) {
                 $this->reject();
             }
             if (! $link || ! $this->licenseAccess->permits($link)) {

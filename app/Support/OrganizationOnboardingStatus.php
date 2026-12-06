@@ -11,7 +11,7 @@ class OrganizationOnboardingStatus
 {
     public static function memberships(User $user): Builder
     {
-        return Organization::query()->whereHas('memberships', fn (Builder $query) => $query
+        return Organization::query()->where('status', '!=', 'archived')->whereHas('memberships', fn (Builder $query) => $query
             ->where('user_id', $user->id)->where('status', 'active')
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $query) => $query->where('role', 'organization_admin')->whereNull('facility_id'))

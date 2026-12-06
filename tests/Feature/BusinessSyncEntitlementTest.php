@@ -132,4 +132,24 @@ final class BusinessSyncEntitlementTest extends TestCase
             'business_last_sequence' => 1,
         ]);
     }
+
+    public function test_business_events_are_rejected_for_archived_organizations(): void
+    {
+        [$organization, $installation] = $this->setupInstallation(true);
+        $organization->update(['status' => 'archived']);
+
+        try {
+            app(BusinessSyncIngestor::class)->accept($installation, $this->event());
+            $this->fail('Archived organizations must not accept business sync events.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('archived', $exception->errors()['event'][0]);
+        }
+
+        $this->assertDatabaseCount('business_sync_events', 0);
+        $this->assertDatabaseCount('pharmacy_financial_records', 0);
+
+        $organization->update(['status' => 'active']);
+        $this->assertSame('accepted', app(BusinessSyncIngestor::class)->accept($installation, $this->event())['status']);
+        $this->assertDatabaseCount('business_sync_events', 1);
+    }
 }
