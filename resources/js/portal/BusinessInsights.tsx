@@ -19,6 +19,7 @@ export function BusinessInsights({ organizationId, detail }: { organizationId: s
   const [data, setData] = useState<PharmacyBusinessInsights | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
   const canView = detail.permissions.includes('business_data.view')
   const hasPlanAccess = detail.business_insights.enabled
 
@@ -40,7 +41,7 @@ export function BusinessInsights({ organizationId, detail }: { organizationId: s
       if (active) setError(managementError(cause))
     }).finally(() => { if (active) setBusy(false) })
     return () => { active = false }
-  }, [organizationId, from, to, canView, hasPlanAccess])
+  }, [organizationId, from, to, canView, hasPlanAccess, reload])
 
   if (!canView) {
     return <section className="dashboard-panel"><h2>Business insights</h2><p>You do not have permission to view this organization’s financial and pharmacy summaries.</p></section>
@@ -75,7 +76,13 @@ export function BusinessInsights({ organizationId, detail }: { organizationId: s
       </table></div>}
     </section>}
     <section className="dashboard-panel">
-      <div className="dashboard-panel-heading"><div><h2>Pharmacy business comparison</h2><p>Facility-level results. Patient identifiers and clinical details are not included.</p></div></div>
+      <div className="dashboard-panel-heading">
+        <div><h2>Pharmacy business comparison</h2><p>Facility-level results. Patient identifiers and clinical details are not included.</p></div>
+        <button className="dashboard-action" type="button" disabled={busy} onClick={() => setReload((value) => value + 1)}>
+          {busy ? 'Refreshing…' : 'Refresh data'}
+        </button>
+      </div>
+      <p>Refresh reloads the latest data received by MediSphere; it does not start synchronization on the installed server.</p>
       <div className="management-form-grid">
         <label>From<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
         <label>To<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>

@@ -291,6 +291,48 @@ class KernelBridgeLicensingTest extends TestCase
         $this->assertNull($installation->fresh()->encrypted_kernelbridge_activation_code);
     }
 
+    public function test_server_activation_reports_a_reached_installation_limit_without_masking_it(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $organization = Organization::factory()->create();
+        $administrator = $this->administrator($organization);
+        $facility = Facility::factory()->for($organization)->create();
+        KernelBridgeAccountLink::query()->create([
+            'organization_id' => $organization->id,
+            'link_uuid' => (string) Str::uuid(),
+            'license_uuid' => (string) Str::uuid(),
+            'product_code' => 'MEDISPHERE',
+            'status' => 'approved',
+            'license_status' => 'active',
+            'entitlements' => [],
+            'verified_at' => now(),
+        ]);
+        $installation = ServerInstallation::query()->create([
+            'organization_id' => $organization->id,
+            'facility_id' => $facility->id,
+            'installation_uuid' => (string) Str::uuid(),
+            'name' => 'Second facility server',
+            'status' => 'registered',
+            'registered_by' => $administrator->id,
+        ]);
+        Http::fake(['*activation-codes' => Http::response([
+            'success' => false,
+            'error' => [
+                'code' => 'installation_limit_reached',
+                'message' => 'The shared installation limit has been reached for this subscription.',
+            ],
+        ], 409)]);
+
+        $this->actingAsMfa($administrator)
+            ->postJson("/api/v1/organizations/{$organization->id}/installations/{$installation->id}/activation-code")
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'installation_limit_reached')
+            ->assertJsonPath('message', 'The subscription has reached its licensed server installation limit. Increase the plan capacity or unlink an unused server before trying again.');
+
+        $this->assertSame('registered', $installation->fresh()->status);
+        $this->assertNull($installation->fresh()->encrypted_kernelbridge_activation_code);
+    }
+
     public function test_server_activation_exchange_reports_expired_unissued_and_missing_kernelbridge_codes_separately(): void
     {
         $organization = Organization::factory()->create();

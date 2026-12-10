@@ -284,6 +284,13 @@ class KernelBridgeLicensingClient
         if ($status === 409 && data_get($body, 'error.code') === 'installation_already_active') {
             throw new KernelBridgeLicensingException('installation_already_active', 'This installation is already active in KernelBridge.', 409);
         }
+        if ($status === 409 && data_get($body, 'error.code') === 'installation_limit_reached') {
+            throw new KernelBridgeLicensingException(
+                'installation_limit_reached',
+                'The subscription has reached its licensed server installation limit. Increase the plan capacity or unlink an unused server before trying again.',
+                409,
+            );
+        }
         if ($status === 409 || $status === 422) {
             throw new KernelBridgeLicensingException('licensing_request_conflict', 'KernelBridge rejected this licensing request. Check the activation code, account link, and installation binding.', 422);
         }
